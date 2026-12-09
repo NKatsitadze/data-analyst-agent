@@ -67,7 +67,38 @@ export function sandboxSql(fileNames) {
 }
 
 // Strips trailing semicolons and whitespace; the query is later wrapped in a subquery.
-export const cleanSql = (sql) => String(sql).trim().replace(/;+\s*$/, "").trim();
+// Trailing comments go too ("SELECT 1; -- note"), since the semicolon would otherwise end up inside the subquery.
+// A small scanner skips 'strings', "names" and comments, so ; and -- inside a string are kept.
+export function cleanSql(sql) {
+  let text = String(sql);
+  for (;;) {
+    const { end, semicolon } = lastCode(text);
+    const next = text.slice(0, semicolon ? end - 1 : end);
+    if (next === text) return text.trim();
+    text = next;
+  }
+}
+
+// Where the code ends: the index just after its last character that isn't whitespace or inside a comment, and
+// whether that character is a semicolon (not one inside a string or a quoted name).
+function lastCode(s) {
+  let end = 0, semicolon = false;
+  for (let i = 0; i < s.length;) {
+    const c = s[i];
+    if (c === "-" && s[i + 1] === "-") { const n = s.indexOf("\n", i); i = n < 0 ? s.length : n; continue; }
+    if (c === "/" && s[i + 1] === "*") { const n = s.indexOf("*/", i + 2); i = n < 0 ? s.length : n + 2; continue; }
+    if (c === "'" || c === '"') { // a quote is closed by the same quote; doubled ('' or "") is an escaped one
+      let j = i + 1;
+      while (j < s.length && !(s[j] === c && s[j + 1] !== c)) j += s[j] === c ? 2 : 1;
+      i = end = Math.min(j + 1, s.length);
+      semicolon = false;
+      continue;
+    }
+    if (!/\s/.test(c)) { end = i + 1; semicolon = c === ";"; }
+    i++;
+  }
+  return { end, semicolon };
+}
 
 // Read-only check done by DuckDB's own parser: json_serialize_sql() serializes SELECT statements only (DESCRIBE
 // and SUMMARIZE count as SELECT), and returns an error for anything else. Exactly one statement is allowed.

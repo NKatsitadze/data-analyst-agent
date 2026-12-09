@@ -83,7 +83,7 @@ test("values of every type arrive as exact text (BigInt, decimals, dates, lists)
 });
 
 test("only read-only queries run, and nothing can reach files or URLs", async () => {
-  for (const sql of ["DROP TABLE shop_orders", "SELECT 1; DROP TABLE shop_orders", "INSERT INTO shop_orders SELECT * FROM shop_orders", "SET enable_external_access = true", "COPY shop_orders TO 'x.csv'"]) {
+  for (const sql of ["DROP TABLE shop_orders", "SELECT 1; DROP TABLE shop_orders", "SELECT 1; -- note\nDROP TABLE shop_orders", "INSERT INTO shop_orders SELECT * FROM shop_orders", "SET enable_external_access = true", "COPY shop_orders TO 'x.csv'"]) {
     const r = await executeTool("run_sql", { sql }, shop);
     assert.equal(r.isError, true, sql);
     assert.match(r.content, /read-only|one SQL statement/, sql);
@@ -95,6 +95,14 @@ test("only read-only queries run, and nothing can reach files or URLs", async ()
   }
   const still = await executeTool("run_sql", { sql: "SELECT count(*) FROM shop_orders" }, shop);
   assert.match(still.content, /5550/);
+});
+
+test("a query ending in a semicolon and a comment runs (seen in an eval trace)", async () => {
+  const r = await executeTool("run_sql", { sql: "SELECT count(*) AS n FROM (SELECT DISTINCT * FROM shop_orders); -- exact distinct rows" }, shop);
+  assert.equal(r.isError, false, r.content);
+  assert.match(r.content, /^n\n5505\n/);
+  const c = await executeTool("make_chart", { type: "bar", sql: "SELECT status, count(*) FROM shop_orders GROUP BY 1; -- by status", title: "Orders by status" }, shop);
+  assert.equal(c.isError, false, c.content);
 });
 
 test("Parquet files are lazy views; the sandbox allows exactly those files and nothing else", async () => {

@@ -122,7 +122,10 @@ all 4 runs, ~$0.0012 per question; ~4.5 steps, ~9 s.
 - **Ungrounded numbers:** only j09, in all 3 runs: "tickets with no reply: chat 80, phone 32, email 92". They are
   correct, but the model subtracted them in its head (1,076 − 996 = 80) instead of in SQL. Same pattern as above.
 - **Tool errors:** 5 in 45 answers, all fixed by the agent on the next step: 2 statements in one call (3), a
-  trailing `; -- comment` (1), an unclosed quote (1).
+  trailing `; -- comment` (1), an unclosed quote (1). The `; -- comment` case was a bug in our
+  tool, not the model's: `cleanSql` removed only a final semicolon, so the semicolon ended up inside the wrapping
+  subquery. Fixed after these runs (a scanner drops trailing comments and semicolons, but nothing inside strings);
+  the runs above were not repeated.
 
 **Limits.** This set is saturated: 45/45 can't tell a better setup from a worse one. The questions also name two
 of the traps ("count each ticket once", "internal notes don't count"), so they test correct handling of nested

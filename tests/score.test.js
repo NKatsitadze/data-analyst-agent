@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { score, parseDate, parseNumber } from "../eval/score.js";
-import { tableName } from "../web/agent/sql.js";
+import { cleanSql, tableName } from "../web/agent/sql.js";
 
 const A = (value, answerable = true) => ({ value, answerable });
 
@@ -47,4 +47,23 @@ test("table names from file names are safe and unique", () => {
   assert.equal(tableName("2024.csv"), "t_2024");
   assert.equal(tableName("orders.csv", ["orders"]), "orders_2");
   assert.equal(tableName("ü.parquet"), "t_");
+});
+
+test("cleanSql drops trailing semicolons and comments, but nothing inside strings or names", () => {
+  const cases = [
+    ["SELECT 1;", "SELECT 1"],
+    ["  SELECT 1 ;; \n", "SELECT 1"],
+    ["SELECT 1; -- exact distinct rows", "SELECT 1"],
+    ["SELECT 1 -- note\n;", "SELECT 1"],
+    ["SELECT 1; /* note */ -- and another\n", "SELECT 1"],
+    ["SELECT 1 /* inside */ + 2", "SELECT 1 /* inside */ + 2"],
+    ["SELECT 'a;--b' AS x; -- c", "SELECT 'a;--b' AS x"],
+    ["SELECT 'it''s; -- fine'", "SELECT 'it''s; -- fine'"],
+    ['SELECT 1 AS "x;--y"', 'SELECT 1 AS "x;--y"'],
+    ["SELECT 5 - 3", "SELECT 5 - 3"],
+    ["SELECT 'unclosed;", "SELECT 'unclosed;"], // left for DuckDB to report
+    ["-- only a comment", ""],
+    ["SELECT 1; SELECT 2", "SELECT 1; SELECT 2"], // two statements: the read-only check refuses it
+  ];
+  for (const [input, want] of cases) assert.equal(cleanSql(input), want, JSON.stringify(input));
 });
