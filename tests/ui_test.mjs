@@ -105,6 +105,12 @@ try {
   const jdesc = await text(`${LAST} .step pre`);
   check("JSON: nested objects arrive as STRUCT columns", /customer STRUCT/.test(jdesc) && /day DATE/.test(jdesc), jdesc.slice(0, 300));
 
+  await page.click('.ds[data-sample="support"]');
+  await waitReady("support_agents");
+  const st = await text("#tables");
+  check("helpdesk sample: JSON export and JSON lines load as 2 tables", /support_tickets\s*3,124 rows/.test(st) && /support_agents\s*12 rows/.test(st), st.slice(0, 200));
+  check("helpdesk sample: its example questions are shown", (await page.$$("#examples button")).length === 3 && /first response/.test(await text("#examples")));
+
   await page.click("header [data-open-about]");
   check("About dialog opens", await page.$eval("#about", (e) => e.open));
   await page.keyboard.press("Escape");

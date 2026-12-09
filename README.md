@@ -9,7 +9,7 @@ itself, fixing its own errors, and showing every query as evidence.
 
 ## What it does
 
-You load a CSV, Excel, JSON or Parquet file, or pick one of three sample datasets, and ask something like
+You load a CSV, Excel, JSON or Parquet file, or pick one of four sample datasets, and ask something like
 *"Which month had the biggest drop in completed orders?"* The agent (Claude Haiku 5.5) has four tools:
 
 | Tool | What it does |
@@ -116,7 +116,7 @@ Details, every run, and what was fixed along the way: [eval/RESULTS.md](eval/RES
 ```
 web/agent/      shared by the site and the eval: agent loop, tools, SQL helpers, request builder, grounding check
 web/api/        the one server function (step.js), its guard and conversation validator
-web/samples/    the three sample datasets (+ LICENSES.md)
+web/samples/    the four sample datasets (+ LICENSES.md)
 eval/           questions, gold answers, scorer, runner, results
 scripts/        dataset builders (deterministic), question source, dev server with a free mock model
 tests/          unit tests with a scripted fake model, and an end-to-end browser test

@@ -103,10 +103,11 @@ code{font-family:var(--mono);font-size:.88em;background:var(--muted);padding:1px
 .hero-mark .i{width:22px;height:22px}
 .welcome h1{font-size:clamp(26px,3.6vw,34px);line-height:1.15;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
 .lead{color:var(--muted-fg);max-width:540px;margin:0 auto 28px;font-size:16px}
-.start-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:left}
+.start-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left}
 .card-btn{border:1px solid var(--border);background:var(--card);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow);transition:border-color .15s,transform .15s;text-align:left}
 .card-btn:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px)}
 .card-btn b{font-weight:500;font-size:14px}
+.card-btn b small{font-size:11px;font-weight:500;color:var(--muted-fg);border:1px solid var(--border);border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:1px}
 .card-btn span{color:var(--muted-fg);font-size:13px;line-height:1.45}
 .or{color:var(--muted-fg);font-size:13px;margin:16px 0 34px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}

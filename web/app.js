@@ -32,6 +32,13 @@ const SAMPLES = {
     starter: "What were monthly sales of completed orders in 2024?",
     examples: ["What were monthly sales of completed orders in 2024?", "Which product category has the highest refund rate?", "Which city's customers spend the most per order?"],
   },
+  support: {
+    label: "Helpdesk tickets",
+    files: ["support_tickets.json", "support_agents.jsonl"],
+    source: "An invented helpdesk export in JSON: tickets with a nested customer, tags and a thread of messages, plus agents as JSON lines. Messy: repeated tickets, priority in mixed case, internal notes among the replies.",
+    starter: "How does the time to first response differ by channel?",
+    examples: ["How does the time to first response differ by channel?", "Show the number of tickets created each week", "How does the satisfaction rating differ by customer plan?"],
+  },
 };
 
 const FAIL = {

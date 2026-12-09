@@ -18,6 +18,7 @@
         <button class="ds" data-sample="taxi" aria-pressed="false"><span class="ds-icon" data-icon="database"></span><span><b>NYC taxi trips</b><small>200,000 trips · 2 tables</small></span></button>
         <button class="ds" data-sample="owid" aria-pressed="false"><span class="ds-icon" data-icon="database"></span><span><b>CO₂ by country</b><small>1990–2022 · Our World in Data</small></span></button>
         <button class="ds" data-sample="shop" aria-pressed="false"><span class="ds-icon" data-icon="database"></span><span><b>Messy online shop</b><small>Invented · 3 tables with traps</small></span></button>
+        <button class="ds" data-sample="support" aria-pressed="false"><span class="ds-icon" data-icon="database"></span><span><b>Helpdesk tickets</b><small>Invented · nested JSON</small></span></button>
         <label class="ds upload" id="upload"><input type="file" id="file" multiple accept=".csv,.tsv,.txt,.parquet,.xlsx,.xls,.json,.jsonl,.ndjson"><span class="ds-icon" data-icon="upload"></span><span><b>Upload your own</b><small>CSV, Excel, JSON or Parquet</small></span></label>
       </div>
     </div>
@@ -54,6 +55,7 @@
             <button class="card-btn" data-sample="taxi"><b>NYC taxi trips</b><span>“How does the average fare change by hour?”</span></button>
             <button class="card-btn" data-sample="owid"><b>CO₂ by country</b><span>“Which countries cut emissions the most since 1990?”</span></button>
             <button class="card-btn" data-sample="shop"><b>Messy online shop</b><span>“What were monthly sales in 2024?”</span></button>
+            <button class="card-btn" data-sample="support"><b>Helpdesk tickets <small>JSON</small></b><span>“How fast do agents reply on each channel?”</span></button>
           </div>
           <p class="or">or drop a CSV, Excel, JSON or Parquet file anywhere on this page</p>
           <dl class="stats">
@@ -95,7 +97,7 @@
       <li>A check in code marks any number in an answer that didn't come from a query result.</li>
     </ul>
     <h3>How well it works</h3>
-    <p>Tested on 60 questions over the three sample datasets, including messy-data traps and questions the data can't answer. On the 40 held-out test questions it was right 95.8% of the time over three runs, at about $0.001 per question. It also declines questions that aren't about your data.</p>
+    <p>Tested on 60 questions over the first three sample datasets, including messy-data traps and questions the data can't answer. On the 40 held-out test questions it was right 95.8% of the time over three runs, at about $0.001 per question. A separate set of 20 questions on the nested-JSON helpdesk data scored 45/45 on its 15 test questions over three runs. It also declines questions that aren't about your data.</p>
     <p class="links"><a href="https://github.com/NKatsitadze/data-analyst-agent">Code on GitHub</a> · <a href="https://github.com/NKatsitadze/data-analyst-agent/blob/main/eval/RESULTS.md">Full eval results</a> · <a href="samples/LICENSES.md">Data sources and licenses</a></p>
   </div>
 </dialog>
