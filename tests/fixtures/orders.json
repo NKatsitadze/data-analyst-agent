@@ -1,0 +1,8 @@
+{
+  "data": [
+    {"order_id": 1, "customer": {"name": "Ana", "city": "Tbilisi"}, "total": 25.5, "day": "2024-03-01", "items": [{"sku": "A", "qty": 2}]},
+    {"order_id": 2, "customer": {"name": "Giorgi", "city": "Batumi"}, "total": 40, "day": "2024-03-02", "items": [{"sku": "B", "qty": 1}, {"sku": "C", "qty": 3}]}
+  ],
+  "page": 1,
+  "total_pages": 1
+}

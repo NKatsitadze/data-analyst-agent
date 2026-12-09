@@ -20,23 +20,49 @@ export const quoteIdent = (name) => `"${String(name).replaceAll('"', '""')}"`;
 export const quoteText = (s) => `'${String(s).replaceAll("'", "''")}'`;
 
 export const isParquet = (fileName) => /\.parquet$/i.test(fileName);
+export const isJson = (fileName) => /\.(json|jsonl|ndjson)$/i.test(fileName);
+export const SUPPORTED = /\.(csv|tsv|txt|parquet|json|jsonl|ndjson)$/i; // what loadFile reads (Excel is converted to CSV first)
 
-// SQL that makes a registered file queryable as a table. Supported: .csv, .tsv, .txt (delimited text), .parquet.
-// Parquet becomes a view: DuckDB reads only the columns and row groups a query needs, straight from the file, so
-// files far bigger than memory work. Delimited text can't be read that way and is loaded into a table.
-export function loadSql(fileName, table) {
-  return isParquet(fileName)
-    ? `CREATE VIEW ${quoteIdent(table)} AS SELECT * FROM read_parquet(${quoteText(fileName)})`
-    : `CREATE TABLE ${quoteIdent(table)} AS SELECT * FROM read_csv(${quoteText(fileName)})`;
+const MAX_JSON_OBJECT = 256 * 1024 * 1024; // bytes; a file that is one big object ({"data": [...]}) counts as one
+
+// Run first, before any file is loaded: the json extension reads JSON files and powers the read-only check. The
+// wasm build downloads it on first use, which the sandbox would block later.
+export const SETUP_SQL = ["INSTALL json", "LOAD json"];
+
+// Makes a registered file queryable as a table. db = {query}; head = the file's first characters (used for JSON).
+// - Parquet becomes a view: DuckDB reads only the columns and row groups a query needs, straight from the file,
+//   so files far bigger than memory work.
+// - Delimited text and JSON (an array of objects, or one object per line) are copied into a table. Nested objects
+//   become STRUCT columns and arrays LIST columns.
+// - Column types are guessed from the first ~20,000 rows. If a later value doesn't fit (a "n/a" among numbers),
+//   loading fails; then every row is read first, and that column loads as text (CSV) or JSON instead. Files that
+//   load the fast way load exactly as before.
+// - A JSON file holding one object with one list of records ({"data": [{...}, ...], "page": 1}, a common API
+//   shape) would be a single row; the records become the table instead, and the object's other fields are dropped.
+export async function loadFile(db, fileName, table, head = "") {
+  const t = quoteIdent(table), f = quoteText(fileName);
+  if (isParquet(fileName)) return void await db.query(`CREATE VIEW ${t} AS SELECT * FROM read_parquet(${f})`);
+  const json = isJson(fileName);
+  const read = (more) => (json ? `read_json(${f}, maximum_object_size = ${MAX_JSON_OBJECT}${more})` : `read_csv(${f}${more})`);
+  try {
+    await db.query(`CREATE TABLE ${t} AS SELECT * FROM ${read("")}`);
+  } catch {
+    await db.query(`CREATE TABLE ${t} AS SELECT * FROM ${read(", sample_size = -1")}`);
+  }
+  if (!json || !String(head).trim().startsWith("{")) return;
+  const n = Number((await db.query(`SELECT count(*) FROM ${t}`)).rows[0][0]);
+  const lists = (await db.query(`SELECT column_name, column_type FROM (DESCRIBE ${t})`)).rows
+    .filter(([, type]) => /^STRUCT\(.*\)\[\]$/s.test(type));
+  if (n === 1 && lists.length === 1) {
+    await db.query(`CREATE OR REPLACE TABLE ${t} AS SELECT u.* FROM (SELECT unnest(${quoteIdent(lists[0][0])}) AS u FROM ${t})`);
+  }
 }
 
-// Run after every file is loaded. First load the json extension (the read-only check needs it; the wasm build
-// downloads it on first use, which the sandbox would block). Then the sandbox: no query may read any file or URL
-// afterwards, except the Parquet files behind the views (allowed_paths), and none of this can be switched back.
+// Run after every file is loaded: the sandbox. No query may read any file or URL afterwards, except the Parquet
+// files behind the views (allowed_paths), and none of this can be switched back.
 export function sandboxSql(fileNames) {
   const parquet = fileNames.filter(isParquet);
-  return ["INSTALL json", "LOAD json",
-    ...(parquet.length ? [`SET allowed_paths = [${parquet.map(quoteText).join(", ")}]`] : []),
+  return [...(parquet.length ? [`SET allowed_paths = [${parquet.map(quoteText).join(", ")}]`] : []),
     "SET enable_external_access = false", "SET lock_configuration = true"];
 }
 

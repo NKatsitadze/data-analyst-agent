@@ -97,6 +97,14 @@ try {
   const desc = await text(`${LAST} .step pre`);
   check("Excel dates arrive as dates", /sold_on DATE/.test(desc), desc.slice(0, 200));
 
+  await input.uploadFile(path.join(ROOT, "tests/fixtures/orders.json"));
+  await waitReady("orders");
+  const jt = await text("#tables");
+  check("JSON: a {\"data\": [...]} file loads as its records", /orders\s*2 rows/.test(jt), jt.slice(0, 200));
+  await ask("Describe it");
+  const jdesc = await text(`${LAST} .step pre`);
+  check("JSON: nested objects arrive as STRUCT columns", /customer STRUCT/.test(jdesc) && /day DATE/.test(jdesc), jdesc.slice(0, 300));
+
   await page.click("header [data-open-about]");
   check("About dialog opens", await page.$eval("#about", (e) => e.open));
   await page.keyboard.press("Escape");

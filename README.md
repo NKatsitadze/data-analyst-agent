@@ -9,7 +9,7 @@ itself, fixing its own errors, and showing every query as evidence.
 
 ## What it does
 
-You load a CSV, Parquet or Excel file, or pick one of three sample datasets, and ask something like
+You load a CSV, Excel, JSON or Parquet file, or pick one of three sample datasets, and ask something like
 *"Which month had the biggest drop in completed orders?"* The agent (Claude Haiku 5.5) has four tools:
 
 | Tool | What it does |
@@ -103,6 +103,11 @@ Details, every run, and what was fixed along the way: [eval/RESULTS.md](eval/RES
   back exactly as received, including thinking blocks.
 - **Prompt caching** on the growing conversation: about 60% of input tokens are read from cache.
 - **Site:** plain HTML/JS plus one Vercel function. **Charts:** Chart.js. **Excel:** SheetJS.
+- **Files** (`loadFile` in `web/agent/sql.js`): Parquet is read lazily from disk. CSV, Excel (one table per sheet)
+  and JSON are copied into memory. JSON can be an array of objects or one object per line; nested objects become
+  STRUCT columns, and a single wrapper object like `{"data": [...]}` is unwrapped to its records. If a value late in
+  a file doesn't fit the column type guessed from the first rows (a `n/a` among numbers), the whole file is read
+  again with every row sampled instead of failing.
 
 ```
 web/agent/      shared by the site and the eval: agent loop, tools, SQL helpers, request builder, grounding check

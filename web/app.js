@@ -4,6 +4,7 @@
 import { runAgent } from "./agent/agent.js";
 import { MAX_QUESTION } from "./agent/prompt.js";
 import { MAX_STEPS } from "./agent/request.js";
+import { SUPPORTED } from "./agent/sql.js";
 import { openFiles } from "./db.js";
 import { drawChart, el, highlightSql, icon, renderNote, renderStep, renderText } from "./ui.js";
 
@@ -154,15 +155,15 @@ function loadSample(key, prefill = false) {
 function loadUserFiles(list) {
   const picked = [...list];
   if (!picked.length) return;
-  const bad = picked.find((f) => !/\.(csv|tsv|txt|parquet|xlsx?)$/i.test(f.name));
-  if (bad) { setStatus(`${bad.name}: use CSV, Parquet or Excel.`); return; }
+  const bad = picked.find((f) => !SUPPORTED.test(f.name) && !/\.xlsx?$/i.test(f.name));
+  if (bad) { setStatus(`${bad.name}: use CSV, Excel, JSON or Parquet.`); return; }
   const label = picked.length === 1 ? picked[0].name : `${picked.length} files`;
   return load(label, `Your files: ${picked.map((f) => f.name).join(", ")}. They stay in this browser.`, [], async () => {
     setStatus("Reading your files…");
     const files = [];
     for (const f of picked) {
       if (/\.xlsx?$/i.test(f.name)) files.push(...await excelToCsv(f.name, new Uint8Array(await f.arrayBuffer())));
-      else files.push({ name: f.name, blob: f }); // a File: Parquet is read from disk as needed
+      else files.push({ name: f.name, blob: f }); // a File: Parquet is read from disk as needed, the rest copied in
     }
     return files;
   });

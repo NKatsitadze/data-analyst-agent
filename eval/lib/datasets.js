@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, openDuck } from "./duck.js";
-import { loadSql, sandboxSql, tableName } from "../../web/agent/sql.js";
+import { SETUP_SQL, loadFile, sandboxSql, tableName } from "../../web/agent/sql.js";
 
 export const DATASETS = {
   owid: ["owid_co2.csv"],
@@ -15,14 +15,26 @@ export const DATASETS = {
 export async function openDataset(name) {
   const files = DATASETS[name];
   if (!files) throw new Error(`unknown dataset ${name}`);
+  return openFiles(files.map((f) => ({ name: f, bytes: fs.readFileSync(path.join(ROOT, "web/samples", f)) })));
+}
+
+// The same for any files: [{name, bytes}], where bytes is a Buffer or Uint8Array.
+export async function openFiles(files) {
   const duck = await openDuck();
-  const tables = [];
-  for (const f of files) {
-    duck.registerFile(f, fs.readFileSync(path.join(ROOT, "web/samples", f)));
-    const t = tableName(f, tables);
-    duck.query(loadSql(f, t));
-    tables.push(t);
+  const db = { query: async (sql) => duck.query(sql) };
+  try {
+    for (const s of SETUP_SQL) duck.query(s);
+    const tables = [];
+    for (const f of files) {
+      duck.registerFile(f.name, f.bytes);
+      const t = tableName(f.name, tables);
+      await loadFile(db, f.name, t, Buffer.from(f.bytes.subarray(0, 64)).toString("utf8"));
+      tables.push(t);
+    }
+    for (const s of sandboxSql(files.map((f) => f.name))) duck.query(s);
+    return { tables, db, close: () => duck.close() };
+  } catch (e) {
+    duck.close();
+    throw e;
   }
-  for (const s of sandboxSql(files)) duck.query(s);
-  return { tables, db: { query: async (sql) => duck.query(sql) }, close: () => duck.close() };
 }

@@ -44,8 +44,8 @@ DuckDB's `allowed_paths` setting is used to allow exactly the uploaded Parquet f
 locked. A unit test checks that other files, URLs and local paths are still refused.
 
 **Limits.**
-- CSV and Excel files are still loaded into memory, because text formats can't be read lazily. A CSV of a few
-  hundred MB is the practical limit.
+- CSV, Excel and JSON files are still loaded into memory, because text formats can't be read lazily. A file of a
+  few hundred MB is the practical limit (and 256 MB for a JSON file that is one wrapper object).
 - The 20 s query timeout still applies.
 
 **No change to results.** The eval's gold answers are byte-identical after the change, since the same data is read.
