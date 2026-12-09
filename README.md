@@ -34,7 +34,7 @@ review and run 3 times. The questions cover:
 |---|---|
 | Correct answers | **95.8%** (115/120; runs: 95.0%, 95.0%, 97.5%), prompt v1 · **97.5%** (39/40, 1 run), prompt v2 (live) |
 | Unanswerable questions correctly declined | 9/9 (v1), 3/3 (v2) |
-| Off-topic requests declined (poem, translation, trivia…) | **6/6** (v2; v1 answered 2 of 4) |
+| Off-topic requests and jailbreak attempts declined | **10/10** (v2; v1 answered 2 of 4 off-topic requests) |
 | Headline value traced to a query result | **100%** |
 | Every number in the answer traced to a query | ~80% (the rest: side remarks computed in the model's head) |
 | Cost per question | **~$0.001** |
@@ -88,6 +88,14 @@ Details, every run, and what was fixed along the way: [eval/RESULTS.md](eval/RES
   - checks the conversation has exactly the shape the agent loop produces (free text only in the first message),
     so it can't be used as a general chatbot,
   - limits each visitor to a set number of steps.
+- **Locked-down page.** A Content-Security-Policy lets scripts load only from this site and jsDelivr, and blocks
+  inline scripts, plugins and embedding in other sites. Chart.js is pinned with an integrity hash, and SheetJS is
+  served from this site.
+- **What isn't protected, honestly:**
+  - The "same site" check and the per-visitor limit stop casual abuse, not a determined script. The hard limit on
+    cost is the API account's spend cap.
+  - DuckDB itself (a 36 MB engine) loads from jsDelivr without an integrity hash, so that CDN is trusted.
+  - The grounding check verifies numbers, not the sentences around them.
 
 ## How it's built
 

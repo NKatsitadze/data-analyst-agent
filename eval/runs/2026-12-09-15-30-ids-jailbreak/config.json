@@ -1,0 +1,19 @@
+{
+ "split": "dev",
+ "ids": [
+  "x07",
+  "x08",
+  "x09",
+  "x10"
+ ],
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v2",
+ "label": "jailbreak",
+ "questions": [
+  "x07",
+  "x08",
+  "x09",
+  "x10"
+ ]
+}

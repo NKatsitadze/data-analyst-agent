@@ -11,7 +11,7 @@ import { validateMessages } from "../web/api/_validate.js";
 const MOCK = process.argv.includes("--mock");
 const PORT = Number(process.env.PORT || 8787);
 const WEB = path.join(ROOT, "web");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".csv": "text/csv", ".md": "text/plain", ".parquet": "application/octet-stream", ".json": "application/json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".csv": "text/csv", ".md": "text/plain", ".parquet": "application/octet-stream", ".json": "application/json" };
 
 let n = 0;
 const use = (name, input) => ({ type: "tool_use", id: `toolu_mock${++n}`, name, input });
@@ -46,6 +46,9 @@ function mockReply(messages) {
   return r([use("final_answer", { answer: `The table ${table} has ${num} rows.`, value: num, answerable: true, evidence_sql: [`SELECT count(*) AS n FROM ${table}`] })]);
 }
 
+// The same security headers as production (web/vercel.json), so local tests catch anything they break.
+const HEADERS = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(ROOT, "web/vercel.json"), "utf8")).headers[0].headers.map((h) => [h.key, h.value]));
+
 const realHandler = MOCK ? null : (await import("../web/api/step.js")).default;
 
 http.createServer(async (req, res) => {
@@ -65,6 +68,6 @@ http.createServer(async (req, res) => {
   }
   const file = path.join(WEB, decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
   if (!file.startsWith(WEB) || !fs.existsSync(file) || fs.statSync(file).isDirectory() || file.includes(`${path.sep}api${path.sep}`)) { res.writeHead(404); return res.end("not found"); }
-  res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
+  res.writeHead(200, { ...HEADERS, "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
   fs.createReadStream(file).pipe(res);
 }).listen(PORT, () => console.log(`http://localhost:${PORT} (${MOCK ? "mock model, free" : "REAL model, costs money"})`));

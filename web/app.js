@@ -54,7 +54,7 @@ async function fetchBlob(url, label) {
 // Excel files become one CSV per sheet, with dates written as dates (YYYY-MM-DD).
 async function excelToCsv(name, bytes) {
   setStatus("Reading the Excel file…", true);
-  const XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
+  const XLSX = await import("./vendor/xlsx-0.20.3.mjs") // SheetJS CE (Apache 2.0), hosted here so no third party serves it;
   const wb = XLSX.read(bytes, { cellDates: true });
   const base = name.replace(/\.[^.]*$/, "");
   return wb.SheetNames.map((sheet) => ({

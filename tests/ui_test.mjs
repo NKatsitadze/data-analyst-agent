@@ -15,6 +15,8 @@ await new Promise((r) => server.stdout.once("data", r));
 const browser = await puppeteer.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
 const page = await browser.newPage();
 const errors = [];
+// Anything the Content-Security-Policy blocks is reported as an error.
+await page.evaluateOnNewDocument(() => document.addEventListener("securitypolicyviolation", (e) => console.error(`CSP blocked ${e.blockedURI} (${e.violatedDirective})`)));
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
 page.on("response", (r) => { if (r.status() >= 400 && !/favicon\.ico$/.test(r.url()) && !/\/api\/step$/.test(r.url())) errors.push(`${r.status()} ${r.url()}`); });
@@ -82,7 +84,13 @@ try {
   await page.setViewport({ width: 1280, height: 900 });
   await page.screenshot({ path: path.join(ROOT, "tests/ui_desktop.png"), fullPage: true });
   check("every conversation passed the proxy's validator", rejected.length === 0, rejected.join("; "));
-  check("no script errors", errors.length === 0, errors.join(" | "));
+  // The Content-Security-Policy must refuse a script from any other site (as an injected one would be).
+  await page.evaluate(() => { const x = document.createElement("script"); x.src = "https://example.com/evil.js"; document.head.append(x); });
+  await new Promise((r) => setTimeout(r, 500));
+  const blocked = errors.filter((e) => /CSP blocked https:\/\/example\.com\/evil\.js/.test(e));
+  check("CSP blocks a script from another site", blocked.length === 1, errors.join(" | "));
+  const others = errors.filter((e) => !/example\.com\/evil\.js/.test(e)); // Chrome also logs its own message for it
+  check("no script errors", others.length === 0, others.join(" | "));
 } catch (e) {
   failed++;
   console.log("FAIL (crashed):", e.message);
