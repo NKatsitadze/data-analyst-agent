@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eval Question Review</title>
+<meta name="claude:search" content="A review checklist for 60 test questions of a data analyst agent. Each card shows a question about one of three datasets, its expected answer and the SQL that computed it, with OK and Problem buttons and a note field. Progress is saved for the reviewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a careful newsroom fact-check desk, calm and exact.
+   IDEA: a fact-checker's sheet; every claim has its source query beside it.
+   PICTURE: the progress strip of 60 cells, one per question, coloured as you decide.
+   COLOUR and TYPE: white, ink, red for problems, slate for OK; Source Serif titles, Inter text.
+   LAYOUT: title and progress strip on top, dataset notes, then one column of question cards. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8edf0);--mut:light-dark(#5b6670,#9aa8b2);--red:#e3120b;--sl:light-dark(#2e6f8e,#6fb0d0);--pan:light-dark(#e3ecf0,#182730);--rule:light-dark(#d4dce1,#2a3a44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1000px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:3px 10px;margin-bottom:14px}
+h1{font:600 clamp(30px,5vw,46px)/1.05 "Source Serif 4",Georgia,serif;margin:0 0 10px;text-wrap:balance}
+p{max-width:68ch}
+.strip{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px;margin:22px 0 8px}
+.strip a{aspect-ratio:1;background:var(--pan);border-radius:2px;display:block}
+.strip a.ok{background:var(--sl)}.strip a.pr{background:var(--red)}
+.count{font-size:14px;color:var(--mut)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:22px}
+.notes div{background:var(--pan);padding:14px 16px;font-size:14px}.notes b{display:block;margin-bottom:4px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 6px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:4px}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card{border-top:1px solid var(--rule);padding:20px 0 22px;scroll-margin-top:16px}
+.meta{font-size:13px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap}
+.meta .test{color:var(--sl);font-weight:600}.meta .dev{color:var(--mut);font-weight:600}
+.q{font:600 19px/1.35 "Source Serif 4",Georgia,serif;margin:6px 0 10px}
+.ans{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.ans span:first-child{font-size:13px;color:var(--mut)}
+.ans strong{font-size:17px}
+details{margin:10px 0;font-size:14px}summary{cursor:pointer;color:var(--sl);min-height:32px}
+pre{overflow-x:auto;background:var(--pan);padding:10px 12px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.act{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.act .ok[aria-pressed=true]{background:var(--sl);border-color:var(--sl);color:#fff}
+.act .pr[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+textarea{font:inherit;font-size:16px;width:100%;min-height:64px;padding:8px 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:4px}
+.status{font-size:13px;color:var(--mut);min-height:20px}
+@media(max-width:600px){.strip{grid-template-columns:repeat(15,minmax(0,1fr))}}
+</style></head><body>
+<div class="band">
+<span class="tab">Data Analyst Agent · eval</span>
+<h1>Check the 60 test questions before they're frozen</h1>
+<p>For each question, decide: is it clear, with only one sensible reading? Does the expected answer look right? Press <b>OK</b>, or <b>Problem</b> and write what's wrong. Your choices are saved as you go. "Dev" questions are used for tuning the agent; "test" questions are only used for the final score.</p>
+<div class="strip" id="strip" aria-label="Progress, one cell per question"></div>
+<div class="count" id="count">Loading saved choices…</div>
+<div class="notes">
+<div><b>owid: CO₂ by country, 1990–2022</b>Our World in Data. Rows also include regions and groups (World, Europe, income groups) that have no ISO code, so "countries only" questions must leave them out.</div>
+<div><b>taxi: 200,000 NYC taxi trips, Jan 2024</b>Real trips plus a zone lookup table. Has refunds (negative amounts), missing passenger counts, and one trip dated outside January.</div>
+<div><b>shop: an invented online shop</b>Orders, customers, products. Deliberately messy: duplicate order rows, dates in two formats (2024-03-15 and 15/03/2024), category spellings like "garden" and " Garden ", city names with trailing spaces.</div>
+</div>
+<div class="filters" role="group" aria-label="Filter">
+<button data-f="all" aria-pressed="true">All</button><button data-f="todo" aria-pressed="false">Not checked</button><button data-f="pr" aria-pressed="false">Problems</button>
+<button data-f="owid" aria-pressed="false">owid</button><button data-f="taxi" aria-pressed="false">taxi</button><button data-f="shop" aria-pressed="false">shop</button>
+</div>
+<div id="list"></div>
+</div>
+<script>
+{
+const Q = /*DATA*/[];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const state = {}; let db = null; let filter = "all";
+const list = document.getElementById("list"), strip = document.getElementById("strip"), count = document.getElementById("count");
+list.innerHTML = Q.map((q) => `<div class="card" id="${q.id}" data-ds="${q.ds}">
+<div class="meta"><span>${q.id}</span><span class="${q.split}">${q.split}</span><span>${esc(q.ds)}</span><span>${esc(q.kind)}</span></div>
+<div class="q">${esc(q.q)}</div>
+<div class="ans"><span>Expected answer</span><strong>${esc(q.a)}</strong></div>
+${q.aliases.length ? `<div class="meta">Also accepted: ${esc(q.aliases.join(" · "))}</div>` : ""}
+${q.sql ? `<details><summary>How the answer was computed${q.sql2 ? " (two independent ways, they agree)" : ""}</summary><pre>${esc(q.sql)}</pre>${q.sql2 ? `<pre>${esc(q.sql2)}</pre>` : ""}</details>` : ""}
+<div class="act"><button class="ok" aria-pressed="false">OK</button><button class="pr" aria-pressed="false">Problem</button></div>
+<textarea placeholder="What's wrong? (optional for OK)" aria-label="Note for ${q.id}"></textarea>
+<div class="status" aria-live="polite"></div></div>`).join("");
+strip.innerHTML = Q.map((q) => `<a href="#${q.id}" title="${q.id}" aria-label="${q.id}"></a>`).join("");
+
+function paint() {
+  let ok = 0, pr = 0;
+  Q.forEach((q, i) => {
+    const s = state[q.id] || {}, card = document.getElementById(q.id);
+    card.querySelector(".ok").setAttribute("aria-pressed", s.verdict === "ok");
+    card.querySelector(".pr").setAttribute("aria-pressed", s.verdict === "problem");
+    const ta = card.querySelector("textarea"); if (document.activeElement !== ta) ta.value = s.note || "";
+    strip.children[i].className = s.verdict === "ok" ? "ok" : s.verdict === "problem" ? "pr" : "";
+    if (s.verdict === "ok") ok++; if (s.verdict === "problem") pr++;
+    const show = filter === "all" || filter === q.ds || (filter === "todo" && !s.verdict) || (filter === "pr" && s.verdict === "problem");
+    card.hidden = !show;
+  });
+  count.textContent = db ? `${ok + pr} of ${Q.length} checked · ${ok} OK · ${pr} problem${pr === 1 ? "" : "s"}` : count.textContent;
+}
+async function save(id, patch) {
+  const card = document.getElementById(id), st = card.querySelector(".status");
+  state[id] = { ...(state[id] || {}), ...patch, at: Date.now() }; paint();
+  if (!db) { st.textContent = "Not saved: storage isn't available in this view."; return; }
+  try { await db.collection("qreview").doc(id).set(state[id]); st.textContent = "Saved"; }
+  catch (e) { st.textContent = "Couldn't save. Try again."; }
+}
+list.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return; const id = b.closest(".card").id;
+  if (b.classList.contains("ok")) save(id, { verdict: "ok" });
+  if (b.classList.contains("pr")) { save(id, { verdict: "problem" }); b.closest(".card").querySelector("textarea").focus(); }
+});
+list.addEventListener("change", (e) => { if (e.target.tagName === "TEXTAREA") save(e.target.closest(".card").id, { note: e.target.value.trim() }); });
+document.querySelector(".filters").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return; filter = b.dataset.f;
+  for (const x of document.querySelectorAll(".filters button")) x.setAttribute("aria-pressed", x === b); paint();
+});
+paint();
+const timer = setTimeout(() => { if (!db) count.textContent = "Saved choices couldn't load; your clicks won't be stored."; }, 10000);
+(async () => {
+  const d = await window.claude?.use?.("db"); if (!d) { clearTimeout(timer); count.textContent = "Storage isn't available in this view; your clicks won't be stored."; return; }
+  d.collection("qreview").onSnapshot((snap) => {
+    clearTimeout(timer); db = d;
+    for (const doc of snap.docs) state[doc.id] = { ...doc.data() };
+    paint();
+  }, () => { clearTimeout(timer); count.textContent = "Saved choices couldn't load."; });
+})();
+}
+</script>
+</body></html>

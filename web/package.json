@@ -1,0 +1,10 @@
+{
+  "name": "data-analyst-agent-web",
+  "private": true,
+  "type": "module",
+  "description": "Static page + one Vercel function (api/step.js) that makes one Claude call per agent step.",
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.18.0"
+  }
+}

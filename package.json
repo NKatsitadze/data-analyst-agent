@@ -1,0 +1,19 @@
+{
+  "name": "data-analyst-agent",
+  "private": true,
+  "type": "module",
+  "description": "Ask questions about a spreadsheet in plain language; a Claude agent answers with SQL it runs in your browser.",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
+    "puppeteer-core": "26.1.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.18.0"
+  }
+}

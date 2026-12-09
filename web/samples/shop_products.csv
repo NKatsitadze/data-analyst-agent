@@ -1,0 +1,61 @@
+product_id,product_name,category,list_price
+P001,Pro Headphones,Electronics,466.45
+P002,Deluxe Mouse,Electronics,711.44
+P003,Smart Charger,Electronics,453.28
+P004,Basic Webcam,Electronics,76.66
+P005,Lite Speaker,Electronics,237.43
+P006,Pro Keyboard,Electronics,405.18
+P007,Deluxe Smartwatch,Electronics,318.69
+P008,Smart Monitor,Electronics,319.76
+P009,Basic Router,Electronics,239.26
+P010,Lite Tablet,Electronics,403.85
+P011,Pro Vase,Home,48.80
+P012,Deluxe Lamp,Home,21.36
+P013,Smart Clock,Home,166.73
+P014,Basic Chair,Home,145.72
+P015,Lite Mirror,Home,193.37
+P016,Pro Rug,home,173.82
+P017,Deluxe Kettle,home,25.80
+P018,Smart Blanket,Home,143.51
+P019,Basic Towel Set,home,55.07
+P020,Lite Pan,Home,211.86
+P021,Pro Ball,Toys,14.67
+P022,Deluxe Train Set,Toys,6.20
+P023,Smart Plush Bear,Toys,34.52
+P024,Basic Puzzle,toys,61.60
+P025,Lite Robot Kit,Toys,39.59
+P026,Pro Kite,Toys,14.84
+P027,Deluxe Blocks,Toys,47.51
+P028,Smart Doll,Toys,58.72
+P029,Basic Board Game,TOYS,42.07
+P030,Lite Yo-yo,Toys,32.57
+P031,Pro Biography,Books,41.50
+P032,Deluxe Journal,Books,38.97
+P033,Smart Dictionary,Books,14.75
+P034,Basic Poetry,Books,12.48
+P035,Lite Cookbook,BOOKS,35.89
+P036,Pro Atlas,Books,36.85
+P037,Deluxe Workbook,Books,30.83
+P038,Smart Guidebook,Books,28.44
+P039,Basic Comic,books,18.25
+P040,Lite Novel,Books,6.36
+P041,Pro Gloves, Garden ,137.99
+P042,Deluxe Hose,Garden,194.57
+P043,Smart Planter,GARDEN,80.50
+P044,Basic Shovel,Garden,174.75
+P045,Lite Sprinkler,garden,19.16
+P046,Pro Rake,Garden,24.06
+P047,Deluxe Wheelbarrow,garden,219.13
+P048,Smart Bird Feeder,Garden,165.18
+P049,Basic Pruner,Garden,65.20
+P050,Lite Seeds Pack,GARDEN,237.23
+P051,Pro Bike Helmet,Sports,180.28
+P052,Deluxe Tent,Sports,85.62
+P053,Smart Yoga Mat,Sports,93.94
+P054,Basic Dumbbells,Sports,116.59
+P055,Lite Running Shoes, Sports ,268.70
+P056,Pro Jump Rope,sports,211.60
+P057,Deluxe Skates,Sports,399.00
+P058,Smart Racket,Sports,54.64
+P059,Basic Water Bottle,Sports,127.05
+P060,Lite Backpack,Sports,264.45

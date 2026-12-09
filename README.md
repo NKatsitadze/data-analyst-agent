@@ -1,0 +1,120 @@
+# Data Analyst Agent
+
+Ask a question about a spreadsheet in plain language. An AI agent works out the answer by writing and running SQL
+itself, fixing its own errors, and showing every query as evidence.
+
+**Live demo:** _coming soon_
+
+## What it does
+
+You load a CSV, Parquet or Excel file, or pick one of three sample datasets, and ask something like
+*"Which month had the biggest drop in completed orders?"* The agent (Claude Haiku 5.5) has four tools:
+
+| Tool | What it does |
+|---|---|
+| `describe_table` | Columns, types, missing values per column, 5 sample rows |
+| `run_sql` | One read-only DuckDB query; at most 50 rows back; errors come back as text so it can fix them |
+| `make_chart` | Bar, line, pie or scatter chart, drawn from a query, so the model can't invent the numbers |
+| `final_answer` | The answer, the bare value, whether the data can answer at all, and the SQL behind it |
+
+It decides which tool to call and when, for up to 8 steps. The page shows each step live. A check in code then
+marks any number in the answer that doesn't appear in a query result.
+
+## Results
+
+The eval has 60 questions over three datasets, split 20 dev / 40 test. The test split was frozen after a human
+review and run 3 times. The questions cover:
+- lookups, aggregations, rankings, joins and time comparisons,
+- deliberate messy-data traps,
+- 6 questions the data can't answer.
+
+| Metric (frozen test split, 3 runs) | Result |
+|---|---|
+| Correct answers | **95.8%** (115/120; runs: 95.0%, 95.0%, 97.5%) |
+| Unanswerable questions correctly declined | 9/9 |
+| Headline value traced to a query result | **100%** |
+| Every number in the answer traced to a query | ~80% (the rest: side remarks computed in the model's head) |
+| Cost per question | **~$0.001** |
+| Time per question | ~8 s, ~4 model calls |
+
+All 5 misses are the same judgment call. The agent dropped rows it considered invalid (a 15,400-mile taxi trip,
+refunds with negative totals), answered with the cleaned figure, and stated the all-rows figure in its text. The
+gold answers use all rows, as the questions literally ask.
+
+Details, every run, and what was fixed along the way: [eval/RESULTS.md](eval/RESULTS.md).
+
+### How the eval works
+- **Gold answers come from reference SQL, not from an LLM.** The 30 messy-data questions each have a second,
+  independent SQL that must agree.
+- **Scoring is code, no LLM judge.** Numbers must match to the rounding the question asks for, and counts must be
+  exact. Text and lists are normalized, dates are accepted in any common format, and an unanswerable question
+  counts as correct only if the agent declines it.
+- **The eval runs exactly what the website runs.** The same agent loop, tools and request builder
+  (`web/agent/request.js`) are used, with the same DuckDB build (duckdb-wasm) in Node.
+- **The prompt never names a dataset, column or test question,** so the score says something about data the agent
+  hasn't seen.
+
+### The traps
+- **OWID CO₂ data:** rows for regions and income groups ("World", "Europe", "High-income countries") sit beside the
+  countries.
+- **NYC taxi trips:** refunds with negative amounts, missing passenger counts, and one trip dated 2009.
+- **Invented shop:**
+  - duplicate order rows,
+  - dates in two formats (`2024-03-15` and `15/03/2024`),
+  - 16 spellings of 6 categories,
+  - city names with trailing spaces,
+  - cancelled and refunded orders mixed with sales.
+
+## Privacy and safety
+
+- **Your file stays in your browser.** DuckDB runs in the page (WebAssembly). The model sees column names and
+  types, 5 sample rows per table it inspects, and the results of its own queries (capped at 50 rows). It never sees
+  the whole file. Nothing is stored or logged.
+- **Read-only, enforced by DuckDB, not by a regex:**
+  - DuckDB's own parser accepts only a single SELECT statement.
+  - Once files are loaded, external file and network access is switched off and the configuration is locked.
+  - So a query can't modify data, read other files or reach the internet, even when the data contains instructions
+    (prompt injection).
+- **The API key stays on the server.** The page calls one small function (`web/api/step.js`) per model call. That
+  function:
+  - fixes the model, prompt, tools and limits itself,
+  - checks the conversation has exactly the shape the agent loop produces (free text only in the first message),
+    so it can't be used as a general chatbot,
+  - limits each visitor to a set number of steps.
+
+## How it's built
+
+- **Hand-written agent loop** (`web/agent/agent.js`), no framework. The history is append-only: assistant turns go
+  back exactly as received, including thinking blocks.
+- **Prompt caching** on the growing conversation: about 60% of input tokens are read from cache.
+- **Site:** plain HTML/JS plus one Vercel function. **Charts:** Chart.js. **Excel:** SheetJS.
+
+```
+web/agent/      shared by the site and the eval: agent loop, tools, SQL helpers, request builder, grounding check
+web/api/        the one server function (step.js), its guard and conversation validator
+web/samples/    the three sample datasets (+ LICENSES.md)
+eval/           questions, gold answers, scorer, runner, results
+scripts/        dataset builders (deterministic), question source, dev server with a free mock model
+tests/          unit tests with a scripted fake model, and an end-to-end browser test
+```
+
+## Run it locally
+
+```bash
+npm install
+npm test                               # unit tests, free
+node tests/ui_test.mjs                 # browser test with a mock model, free (needs Chrome)
+node scripts/dev_server.mjs --mock     # the site at http://localhost:8787 with a mock model, free
+node eval/run.js --split dev           # prints the plan and cost estimate; add --yes to run (costs money)
+```
+
+The real model needs `DATA_AGENT_ANTHROPIC_API_KEY` in `.env`. A dev run (20 questions) costs about $0.02.
+
+## Data
+
+- [Our World in Data CO₂ dataset](https://github.com/owid/co2-data) (CC BY 4.0).
+- [NYC TLC trip records](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) (a fixed 200,000-trip
+  sample of January 2024).
+- An invented shop, generated from a fixed seed.
+
+See [web/samples/LICENSES.md](web/samples/LICENSES.md).

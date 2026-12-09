@@ -1,0 +1,5 @@
+{
+  "functions": {
+    "api/step.js": { "maxDuration": 60 }
+  }
+}
