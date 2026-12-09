@@ -5,6 +5,8 @@ itself, fixing its own errors, and showing every query as evidence.
 
 **Live demo:** https://data-analyst-agent-web.vercel.app
 
+![A live answer: average taxi fare by hour, with the chart the agent drew and the check that every number came from a query](docs/screenshot.png)
+
 ## What it does
 
 You load a CSV, Parquet or Excel file, or pick one of three sample datasets, and ask something like
