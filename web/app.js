@@ -36,7 +36,7 @@ function startLoading(msg) { $("q").disabled = $("go").disabled = true; setStatu
 
 function setStatus(text, busy = false) { $("status").innerHTML = (busy ? '<span class="spin" aria-hidden="true"></span>' : "") + esc(text); }
 
-async function fetchBytes(url, label) {
+async function fetchBlob(url, label) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Couldn't download ${label}`);
   const total = Number(res.headers.get("content-length")) || 0;
@@ -48,9 +48,7 @@ async function fetchBytes(url, label) {
     parts.push(value); got += value.length;
     setStatus(`Downloading ${label}: ${(got / 1e6).toFixed(1)}${total ? ` of ${(total / 1e6).toFixed(1)}` : ""} MB`, true);
   }
-  const bytes = new Uint8Array(got); let o = 0;
-  for (const p of parts) { bytes.set(p, o); o += p.length; }
-  return bytes;
+  return new Blob(parts);
 }
 
 // Excel files become one CSV per sheet, with dates written as dates (YYYY-MM-DD).
@@ -61,7 +59,7 @@ async function excelToCsv(name, bytes) {
   const base = name.replace(/\.[^.]*$/, "");
   return wb.SheetNames.map((sheet) => ({
     name: wb.SheetNames.length > 1 ? `${base} ${sheet}.csv` : `${base}.csv`,
-    bytes: new TextEncoder().encode(XLSX.utils.sheet_to_csv(wb.Sheets[sheet], { dateNF: "yyyy-mm-dd", blankrows: false })),
+    blob: new Blob([XLSX.utils.sheet_to_csv(wb.Sheets[sheet], { dateNF: "yyyy-mm-dd", blankrows: false })]),
   }));
 }
 
@@ -90,7 +88,7 @@ document.querySelector(".samples").addEventListener("click", async (e) => {
   startLoading("Downloading the sample…");
   try {
     const files = [];
-    for (const f of s.files) files.push({ name: f, bytes: await fetchBytes(`samples/${f}`, f) });
+    for (const f of s.files) files.push({ name: f, blob: await fetchBlob(`samples/${f}`, f) });
     await load(files, s.source, s.examples);
   } catch (err) { setStatus(err.message); }
 });
@@ -101,9 +99,8 @@ async function loadUserFiles(list) {
   startLoading("Reading your files…");
   const files = [];
   for (const f of list) {
-    const bytes = new Uint8Array(await f.arrayBuffer());
-    if (/\.xlsx?$/i.test(f.name)) files.push(...await excelToCsv(f.name, bytes));
-    else if (/\.(csv|tsv|txt|parquet)$/i.test(f.name)) files.push({ name: f.name, bytes });
+    if (/\.xlsx?$/i.test(f.name)) files.push(...await excelToCsv(f.name, new Uint8Array(await f.arrayBuffer())));
+    else if (/\.(csv|tsv|txt|parquet)$/i.test(f.name)) files.push({ name: f.name, blob: f }); // a File: read from disk as needed
     else { setStatus(`${f.name}: use CSV, Parquet or Excel.`); return; }
   }
   await load(files, `Your files: ${[...list].map((f) => f.name).join(", ")}. They stay in this browser.`);

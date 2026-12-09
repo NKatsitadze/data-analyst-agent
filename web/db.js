@@ -1,7 +1,7 @@
 // DuckDB in the browser (duckdb-wasm, the same package and version the eval uses in Node). The visitor's files
 // are read into this in-page database and never uploaded anywhere.
 import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.33.1-dev57.0/+esm";
-import { loadSql, SANDBOX_SQL, tableName } from "./agent/sql.js";
+import { isParquet, loadSql, sandboxSql, tableName } from "./agent/sql.js";
 
 export const QUERY_TIMEOUT_MS = 20_000;
 
@@ -17,9 +17,11 @@ async function startDuckDB() {
   return db;
 }
 
-// Loads files ([{name, bytes: Uint8Array}]) into a fresh database, one table each, then turns the sandbox on
-// (no file or network access, settings locked). Adding a file later means building a new database, since the
-// sandbox can't be switched off. Returns {tables: [{name, file, rows}], db: {query}, close}.
+// Loads files ([{name, blob}], where blob is a File or Blob) into a fresh database, one table each, then turns the
+// sandbox on (no file or network access, settings locked). Parquet files are read lazily, straight from the
+// visitor's disk through a file handle, so they don't have to fit in memory. Delimited text is copied in once.
+// Adding a file later means building a new database, since the sandbox can't be switched off.
+// Returns {tables: [{name, file, rows}], db: {query}, close}.
 export async function openFiles(files, onProgress = () => {}) {
   let instance, conn;
   const tables = [];
@@ -30,15 +32,15 @@ export async function openFiles(files, onProgress = () => {}) {
     tables.length = 0;
     for (const f of files) {
       onProgress(`Loading ${f.name}…`);
-      // A copy: registering transfers the buffer to the worker, and a restart after a timeout needs the bytes again.
-      await instance.registerFileBuffer(f.name, f.bytes.slice());
+      if (isParquet(f.name)) await instance.registerFileHandle(f.name, f.blob, duckdb.DuckDBDataProtocol.BROWSER_FILEREADER, true);
+      else await instance.registerFileBuffer(f.name, new Uint8Array(await f.blob.arrayBuffer()));
       const t = tableName(f.name, tables.map((x) => x.name));
       await conn.query(loadSql(f.name, t));
       const n = (await conn.query(`SELECT count(*) AS n FROM "${t}"`)).getChildAt(0).get(0);
       tables.push({ name: t, file: f.name, rows: Number(n) });
-      await instance.dropFile(f.name); // the table holds the data now; free the file's copy
+      if (!isParquet(f.name)) await instance.dropFile(f.name); // the table holds the text's data now
     }
-    for (const s of SANDBOX_SQL) await conn.query(s);
+    for (const s of sandboxSql(files.map((f) => f.name))) await conn.query(s);
   }
   await build();
 

@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, openDuck } from "./duck.js";
-import { loadSql, tableName, SANDBOX_SQL } from "../../web/agent/sql.js";
+import { loadSql, sandboxSql, tableName } from "../../web/agent/sql.js";
 
 export const DATASETS = {
   owid: ["owid_co2.csv"],
@@ -23,6 +23,6 @@ export async function openDataset(name) {
     duck.query(loadSql(f, t));
     tables.push(t);
   }
-  for (const s of SANDBOX_SQL) duck.query(s);
+  for (const s of sandboxSql(files)) duck.query(s);
   return { tables, db: { query: async (sql) => duck.query(sql) }, close: () => duck.close() };
 }

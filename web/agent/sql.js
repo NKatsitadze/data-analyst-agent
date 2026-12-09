@@ -19,16 +19,26 @@ export function tableName(fileName, taken = []) {
 export const quoteIdent = (name) => `"${String(name).replaceAll('"', '""')}"`;
 export const quoteText = (s) => `'${String(s).replaceAll("'", "''")}'`;
 
-// SQL that loads a registered file into a table. Supported: .csv, .tsv, .txt (delimited text) and .parquet.
+export const isParquet = (fileName) => /\.parquet$/i.test(fileName);
+
+// SQL that makes a registered file queryable as a table. Supported: .csv, .tsv, .txt (delimited text), .parquet.
+// Parquet becomes a view: DuckDB reads only the columns and row groups a query needs, straight from the file, so
+// files far bigger than memory work. Delimited text can't be read that way and is loaded into a table.
 export function loadSql(fileName, table) {
-  const reader = /\.parquet$/i.test(fileName) ? "read_parquet" : "read_csv";
-  return `CREATE TABLE ${quoteIdent(table)} AS SELECT * FROM ${reader}(${quoteText(fileName)})`;
+  return isParquet(fileName)
+    ? `CREATE VIEW ${quoteIdent(table)} AS SELECT * FROM read_parquet(${quoteText(fileName)})`
+    : `CREATE TABLE ${quoteIdent(table)} AS SELECT * FROM read_csv(${quoteText(fileName)})`;
 }
 
 // Run after every file is loaded. First load the json extension (the read-only check needs it; the wasm build
-// downloads it on first use, which the sandbox would block). Then the sandbox: no query may read files or URLs
-// afterwards, or switch this back on.
-export const SANDBOX_SQL = ["INSTALL json", "LOAD json", "SET enable_external_access = false", "SET lock_configuration = true"];
+// downloads it on first use, which the sandbox would block). Then the sandbox: no query may read any file or URL
+// afterwards, except the Parquet files behind the views (allowed_paths), and none of this can be switched back.
+export function sandboxSql(fileNames) {
+  const parquet = fileNames.filter(isParquet);
+  return ["INSTALL json", "LOAD json",
+    ...(parquet.length ? [`SET allowed_paths = [${parquet.map(quoteText).join(", ")}]`] : []),
+    "SET enable_external_access = false", "SET lock_configuration = true"];
+}
 
 // Strips trailing semicolons and whitespace; the query is later wrapped in a subquery.
 export const cleanSql = (sql) => String(sql).trim().replace(/;+\s*$/, "").trim();

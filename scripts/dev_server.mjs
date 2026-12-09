@@ -30,6 +30,8 @@ function mockReply(messages) {
     use("run_sql", { sql: `DROP TABLE ${table}` }),
     use("run_sql", { sql: "SET enable_external_access = true" }),
   ]);
+  if (/full scan/i.test(q) && k === 0) return r([use("run_sql", { sql: `SELECT hour(tpep_pickup_datetime) AS h, avg(fare_amount) AS avg_fare, count(*) AS n FROM ${table} GROUP BY 1 ORDER BY 1` })]);
+  if (/full scan/i.test(q)) return r([use("final_answer", { answer: "Done.", value: "", answerable: true, evidence_sql: [] })]);
   if (k === 0) return r([{ type: "text", text: "Let me look at the table first." }, use("describe_table", { table })]);
   if (k === 1) return r([
     use("run_sql", { sql: `SELECT no_such_column FROM ${table}` }),

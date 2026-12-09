@@ -97,6 +97,23 @@ test("only read-only queries run, and nothing can reach files or URLs", async ()
   assert.match(still.content, /5550/);
 });
 
+test("Parquet files are lazy views; the sandbox allows exactly those files and nothing else", async () => {
+  const taxi = await openDataset("taxi");
+  try {
+    const ok = await executeTool("run_sql", { sql: "SELECT count(*) FROM taxi_trips" }, taxi);
+    assert.match(ok.content, /200000/);
+    const kind = await taxi.db.query("SELECT table_name, table_type FROM information_schema.tables ORDER BY 1");
+    assert.deepEqual(kind.rows, [["taxi_trips", "VIEW"], ["taxi_zones", "BASE TABLE"]]);
+    for (const sql of ["SELECT * FROM read_csv('taxi_zones.csv')", "SELECT * FROM read_parquet('https://example.com/x.parquet')", "SELECT * FROM read_csv('/etc/hosts')"]) {
+      const r = await executeTool("run_sql", { sql }, taxi);
+      assert.equal(r.isError, true, sql);
+      assert.match(r.content, /Permission Error/, sql);
+    }
+  } finally {
+    taxi.close();
+  }
+});
+
 test("the step limit ends the run, with a last-step reminder before the final step", async () => {
   const r = await run(() => reply([use("run_sql", { sql: "SELECT 1" })]));
   assert.equal(r.status, "step_limit");

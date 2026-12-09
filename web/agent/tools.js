@@ -1,5 +1,5 @@
 // The agent's tools: their definitions (sent to the model) and what runs when the model calls one. Tools only
-// read: the data can't be changed, and nothing can leave the page (see SANDBOX_SQL in sql.js).
+// read: the data can't be changed, and nothing can leave the page (see sandboxSql in sql.js).
 import { checkReadOnly, cleanSql, formatTable, quoteIdent, runForModel } from "./sql.js";
 
 const MAX_RESULT = 10000; // characters of any tool result (the proxy refuses longer ones)

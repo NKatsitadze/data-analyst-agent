@@ -38,12 +38,14 @@ review and run 3 times. The questions cover:
 | Every number in the answer traced to a query | ~80% (the rest: side remarks computed in the model's head) |
 | Cost per question | **~$0.001** |
 | Time per question | ~8 s, ~4 model calls |
+| Biggest file tested in the browser | **41M rows / 630 MB Parquet** (a year of NYC taxi trips): loads in 0.5 s, full scan in 2.5 s |
 
 All 5 misses are the same judgment call. The agent dropped rows it considered invalid (a 15,400-mile taxi trip,
 refunds with negative totals), answered with the cleaned figure, and stated the all-rows figure in its text. The
 gold answers use all rows, as the questions literally ask.
 
-Details, every run, and what was fixed along the way: [eval/RESULTS.md](eval/RESULTS.md).
+Details, every run, and what was fixed along the way: [eval/RESULTS.md](eval/RESULTS.md). Big files:
+[eval/BIGFILE.md](eval/BIGFILE.md).
 
 ### How the eval works
 - **Gold answers come from reference SQL, not from an LLM.** The 30 messy-data questions each have a second,
@@ -72,6 +74,8 @@ Details, every run, and what was fixed along the way: [eval/RESULTS.md](eval/RES
 - **Your file stays in your browser.** DuckDB runs in the page (WebAssembly). The model sees column names and
   types, 5 sample rows per table it inspects, and the results of its own queries (capped at 50 rows). It never sees
   the whole file. Nothing is stored or logged.
+- **Big files stay on disk.** Parquet files are read lazily from the visitor's disk, so a 630 MB file never has to
+  fit in memory.
 - **Read-only, enforced by DuckDB, not by a regex:**
   - DuckDB's own parser accepts only a single SELECT statement.
   - Once files are loaded, external file and network access is switched off and the configuration is locked.

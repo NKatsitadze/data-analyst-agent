@@ -1,0 +1,53 @@
+{
+ "date": "2026-12-09",
+ "results": [
+  {
+   "months": 1,
+   "fileMB": 45,
+   "loaded": true,
+   "loadS": 1.6,
+   "askS": 0.6,
+   "tables": "taxi_1_months 2,964,624 rows",
+   "status": "Ready. Ask a question.",
+   "answer": "24 rows in total",
+   "pageHeapMB": 3,
+   "errors": []
+  },
+  {
+   "months": 3,
+   "fileMB": 146,
+   "loaded": true,
+   "loadS": 0.5,
+   "askS": 0.9,
+   "tables": "taxi_3_months 9,554,778 rows",
+   "status": "Ready. Ask a question.",
+   "answer": "24 rows in total",
+   "pageHeapMB": 3,
+   "errors": []
+  },
+  {
+   "months": 6,
+   "fileMB": 310,
+   "loaded": true,
+   "loadS": 0.5,
+   "askS": 1.4,
+   "tables": "taxi_6_months 20,332,093 rows",
+   "status": "Ready. Ask a question.",
+   "answer": "24 rows in total",
+   "pageHeapMB": 3,
+   "errors": []
+  },
+  {
+   "months": 12,
+   "fileMB": 630,
+   "loaded": true,
+   "loadS": 0.5,
+   "askS": 2.5,
+   "tables": "taxi_12_months 41,169,720 rows",
+   "status": "Ready. Ask a question.",
+   "answer": "24 rows in total",
+   "pageHeapMB": 3,
+   "errors": []
+  }
+ ]
+}
