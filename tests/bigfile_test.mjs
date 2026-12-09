@@ -31,15 +31,15 @@ for (const n of [1, 3, 6, 12]) {
   } catch { /* timeout */ }
   const loadS = (Date.now() - t0) / 1000;
   const status = await page.$eval("#status", (e) => e.innerText).catch(() => "?");
-  const tables = await page.$eval("#tables", (e) => e.innerText.replace(/\n/g, " ")).catch(() => "");
+  const tables = await page.$eval("#tables .tbl summary", (e) => e.textContent).catch(() => "");
   let askS = null, answer = "";
   if (loaded) {
     const t1 = Date.now();
     await page.type("#q", "full scan: average fare by hour");
     await page.click("#go");
-    await page.waitForFunction(() => !document.getElementById("answer").hidden && document.getElementById("stop").hidden, { timeout: 600_000 });
+    await page.waitForFunction(() => document.querySelector(".turn:last-of-type .result")?.childElementCount > 0 && document.getElementById("stop").hidden, { timeout: 600_000 });
     askS = (Date.now() - t1) / 1000;
-    answer = await page.$eval("#trace", (e) => e.innerText.match(/(\d[\d,]*) rows in total|\(\d+ rows?\)/)?.[0] || e.innerText.slice(0, 300)).catch(() => "");
+    answer = await page.$eval(".turn:last-of-type .work", (e) => e.textContent.match(/Ran a query · [\d,]+ rows?/)?.[0] || e.textContent.slice(0, 300)).catch(() => "");
   }
   // JS heap of the page itself, from Chrome's metrics (DuckDB runs in a Web Worker, not counted here).
   const { metrics } = await cdp.send("Performance.getMetrics").catch(() => ({ metrics: [] }));

@@ -37,7 +37,9 @@ export async function openFiles(files, onProgress = () => {}) {
       const t = tableName(f.name, tables.map((x) => x.name));
       await conn.query(loadSql(f.name, t));
       const n = (await conn.query(`SELECT count(*) AS n FROM "${t}"`)).getChildAt(0).get(0);
-      tables.push({ name: t, file: f.name, rows: Number(n) });
+      const d = await conn.query(`SELECT column_name, column_type FROM (DESCRIBE "${t}")`);
+      const columns = Array.from({ length: d.numRows }, (_, i) => ({ name: String(d.getChildAt(0).get(i)), type: String(d.getChildAt(1).get(i)) }));
+      tables.push({ name: t, file: f.name, rows: Number(n), columns }); // columns feed the sidebar's schema list
       if (!isParquet(f.name)) await instance.dropFile(f.name); // the table holds the text's data now
     }
     for (const s of sandboxSql(files.map((f) => f.name))) await conn.query(s);

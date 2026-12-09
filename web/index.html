@@ -1,52 +1,105 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ask Your Data</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Data Analyst Agent</title>
 <meta name="description" content="Ask a question about a spreadsheet in plain language. An AI agent answers by writing and running SQL in your browser, and shows every query as evidence.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%232563eb%22/%3E%3Crect x=%227%22 y=%2216%22 width=%224%22 height=%229%22 rx=%221%22 fill=%22%23fff%22/%3E%3Crect x=%2214%22 y=%2210%22 width=%224%22 height=%2215%22 rx=%221%22 fill=%22%23fff%22/%3E%3Crect x=%2221%22 y=%225%22 width=%224%22 height=%2220%22 rx=%221%22 fill=%22%23fff%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%23e3120b%22/%3E%3Crect x=%227%22 y=%2216%22 width=%224%22 height=%229%22 fill=%22%23fff%22/%3E%3Crect x=%2214%22 y=%2210%22 width=%224%22 height=%2215%22 fill=%22%23fff%22/%3E%3Crect x=%2221%22 y=%225%22 width=%224%22 height=%2220%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<header class="band top">
-  <span class="tab">Data analyst agent</span>
-  <h1>Ask your spreadsheet a question. Get the answer, and the SQL that proves it.</h1>
-  <p class="lead">An AI agent looks at your data, writes SQL, runs it, fixes its own mistakes and checks the result. Every number in the answer is traced back to a query.</p>
-  <p class="privacy">Your file stays in this browser: the database runs on your computer. The AI model sees column names, a few sample rows and the results of its own queries, never the whole file.</p>
-</header>
+<div class="app">
+  <aside id="sidebar" class="sidebar" aria-label="Data">
+    <div class="brand"><span class="logo" data-icon="chart"></span><span>Data Analyst Agent</span>
+      <button id="close-side" class="icon-btn only-mobile" aria-label="Close menu" data-icon="x"></button></div>
 
-<main class="band work">
-  <section class="data" aria-labelledby="data-h">
-    <h2 id="data-h">1. Data</h2>
-    <div class="samples" role="group" aria-label="Sample datasets">
-      <button class="sample" data-sample="owid"><b>CO₂ by country</b><span>1990–2022 · Our World in Data</span></button>
-      <button class="sample" data-sample="taxi"><b>NYC taxi trips</b><span>200,000 trips, Jan 2024 · 2 tables</span></button>
-      <button class="sample" data-sample="shop"><b>Messy online shop</b><span>Invented · 3 tables with traps</span></button>
+    <div class="side-section">
+      <div class="label">Sample data</div>
+      <div class="ds-list">
+        <button class="ds" data-sample="taxi" aria-pressed="false"><span class="ds-icon" data-icon="database"></span><span><b>NYC taxi trips</b><small>200,000 trips · 2 tables</small></span></button>
+        <button class="ds" data-sample="owid" aria-pressed="false"><span class="ds-icon" data-icon="database"></span><span><b>CO₂ by country</b><small>1990–2022 · Our World in Data</small></span></button>
+        <button class="ds" data-sample="shop" aria-pressed="false"><span class="ds-icon" data-icon="database"></span><span><b>Messy online shop</b><small>Invented · 3 tables with traps</small></span></button>
+        <label class="ds upload" id="upload"><input type="file" id="file" multiple accept=".csv,.tsv,.txt,.parquet,.xlsx,.xls"><span class="ds-icon" data-icon="upload"></span><span><b>Upload your own</b><small>CSV, Parquet or Excel</small></span></label>
+      </div>
     </div>
-    <label class="drop" id="drop">
-      <input type="file" id="file" multiple accept=".csv,.tsv,.txt,.parquet,.xlsx,.xls">
-      <span><b>Or use your own files</b> · CSV, Parquet or Excel · drop here or click</span>
-    </label>
-    <div id="tables" class="tables" aria-live="polite"></div>
-    <p id="source" class="small"></p>
-  </section>
 
-  <section class="ask" aria-labelledby="ask-h">
-    <h2 id="ask-h">2. Question</h2>
-    <form id="form">
-      <textarea id="q" rows="2" maxlength="500" placeholder="Load data first, then ask, e.g. “Which month had the highest sales?”" disabled></textarea>
-      <div class="row"><button id="go" type="submit" disabled>Ask</button><button id="stop" type="button" hidden>Stop</button><span id="status" class="small" aria-live="polite"></span></div>
+    <div class="side-section grow">
+      <div class="label">Tables</div>
+      <div id="tables" class="tables"><p class="hint">No data loaded yet.</p></div>
+      <p id="source" class="hint"></p>
+    </div>
+
+    <div class="side-foot">
+      <p class="privacy"><span data-icon="lock"></span><span>Your files stay in this browser. The model only sees column names, a few sample rows and its own query results.</span></p>
+      <p class="links"><button type="button" class="link" data-open-about>How it works</button> · <a href="https://github.com/NKatsitadze/data-analyst-agent">GitHub</a></p>
+    </div>
+  </aside>
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button id="menu" class="icon-btn only-mobile" aria-label="Open data menu" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
+      <div class="crumb" id="crumb">No data loaded</div>
+      <div class="spacer"></div>
+      <button id="newchat" class="btn ghost" type="button" disabled><span data-icon="plus"></span><span class="hide-xs">New chat</span></button>
+      <button class="btn ghost" type="button" data-open-about><span data-icon="info"></span><span class="hide-xs">About</span></button>
+    </header>
+
+    <div class="scroller" id="scroller">
+      <div class="thread" id="thread">
+        <section class="welcome" id="welcome">
+          <div class="hero-mark" data-icon="sparkles"></div>
+          <h1>Ask your data anything</h1>
+          <p class="lead">An AI agent writes SQL, runs it in your browser, fixes its own mistakes, and shows the queries behind every answer.</p>
+          <div class="start-cards">
+            <button class="card-btn" data-sample="taxi"><b>NYC taxi trips</b><span>“How does the average fare change by hour?”</span></button>
+            <button class="card-btn" data-sample="owid"><b>CO₂ by country</b><span>“Which countries cut emissions the most since 1990?”</span></button>
+            <button class="card-btn" data-sample="shop"><b>Messy online shop</b><span>“What were monthly sales in 2024?”</span></button>
+          </div>
+          <p class="or">or drop a CSV, Parquet or Excel file anywhere on this page</p>
+          <dl class="stats">
+            <div><dt>~96%</dt><dd>correct on 40 held-out test questions</dd></div>
+            <div><dt>~$0.001</dt><dd>per question</dd></div>
+            <div><dt>41M rows</dt><dd>queried in your browser</dd></div>
+          </dl>
+        </section>
+        <section class="suggest" id="suggest" hidden>
+          <h2>Try asking</h2>
+          <div class="examples" id="examples"></div>
+        </section>
+      </div>
+    </div>
+
+    <form id="form" class="composer">
+      <div class="box">
+        <textarea id="q" rows="1" maxlength="500" placeholder="Load data to start" aria-label="Your question" disabled></textarea>
+        <button id="go" type="submit" class="send" aria-label="Ask" disabled data-icon="send"></button>
+        <button id="stop" type="button" class="send stop" aria-label="Stop" hidden data-icon="stop"></button>
+      </div>
+      <div class="composer-foot"><span id="status" aria-live="polite"></span><span id="count"></span></div>
     </form>
-    <div id="examples" class="examples"></div>
-  </section>
+  </main>
+</div>
 
-  <section id="answer" class="answer" hidden aria-live="polite"></section>
-  <section id="trace" class="trace" hidden aria-labelledby="trace-h"><h2 id="trace-h">How the agent got there</h2><ol id="steps"></ol></section>
-</main>
+<div class="dropzone" id="dropzone" hidden><div><span data-icon="upload"></span><b>Drop to load your files</b><span>They stay in this browser</span></div></div>
 
-<footer class="band foot">
-  <p><b>How it works.</b> A Claude Haiku model gets four tools: look at a table, run a read-only SQL query, draw a chart, and give the final answer. It decides which to use and when, for up to 8 steps. Queries run in DuckDB inside your browser, which can't change your data or reach the internet. A check in code marks any number in the answer that didn't come from a query result.</p>
-  <p class="small">Sample data: Our World in Data (CC BY 4.0); NYC Taxi &amp; Limousine Commission trip records; the shop is invented. <a href="samples/LICENSES.md">Sources and licenses</a>.</p>
-</footer>
+<dialog id="about" aria-labelledby="about-h">
+  <div class="dialog-head"><h2 id="about-h">How it works</h2><button class="icon-btn" id="about-close" aria-label="Close" data-icon="x"></button></div>
+  <div class="dialog-body">
+    <p>A Claude Haiku model works through your question step by step with four tools: inspect a table, run a read-only SQL query, draw a chart, and give the final answer. It decides which to use and when, for up to 8 steps.</p>
+    <p>Queries run in <b>DuckDB inside your browser</b>. Your file is never uploaded. Large Parquet files are read straight from your disk, which is how 41 million rows still answer in seconds.</p>
+    <h3>Safety</h3>
+    <ul>
+      <li>Only one read-only <code>SELECT</code> per query, checked by DuckDB's own parser.</li>
+      <li>Once your files are loaded, the database can't read other files or reach the internet.</li>
+      <li>The API key stays on the server, which accepts only the agent's own kind of conversation.</li>
+      <li>A check in code marks any number in an answer that didn't come from a query result.</li>
+    </ul>
+    <h3>How well it works</h3>
+    <p>Tested on 60 questions over the three sample datasets, including messy-data traps and questions the data can't answer. On the 40 held-out test questions it was right 95.8% of the time over three runs, at about $0.001 per question. It also declines questions that aren't about your data.</p>
+    <p class="links"><a href="https://github.com/NKatsitadze/data-analyst-agent">Code on GitHub</a> · <a href="https://github.com/NKatsitadze/data-analyst-agent/blob/main/eval/RESULTS.md">Full eval results</a> · <a href="samples/LICENSES.md">Data sources and licenses</a></p>
+  </div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js" integrity="sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0" crossorigin="anonymous"></script>
 <script type="module" src="app.js"></script>
 </body></html>
