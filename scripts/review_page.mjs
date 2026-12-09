@@ -1,10 +1,51 @@
-// Builds review/questions.html: one card per eval question with its gold answer and reference SQL, and
-// OK / Problem buttons that save to the artifact's database (collection "qreview"). Run after make_gold.js.
+// Builds a review page: one card per eval question with its gold answer and reference SQL, and OK / Problem buttons
+// that save to the artifact's database (collection "qreview"). Run after make_gold.js.
+//   node scripts/review_page.mjs          # review/questions.html: the 60 dev and test questions (reviewed 2026-12-09)
+//   node scripts/review_page.mjs json     # review/json_questions.html: the 20 nested-JSON questions
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "../eval/lib/duck.js";
 
-const qs = fs.readFileSync(path.join(ROOT, "eval/questions.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const note = (title, text) => `<div><b>${esc(title)}</b>${esc(text)}</div>`;
+const filters = (datasets) => `<div class="filters" role="group" aria-label="Filter">
+<button data-f="all" aria-pressed="true">All</button><button data-f="todo" aria-pressed="false">Not checked</button><button data-f="pr" aria-pressed="false">Problems</button>
+${datasets.map((d) => `<button data-f="${d}" aria-pressed="false">${d}</button>`).join("")}
+</div>`;
+
+const PAGES = {
+  main: {
+    out: "review/questions.html", splits: ["dev", "test"],
+    title: "Eval Question Review",
+    search: "A review checklist for 60 test questions of a data analyst agent. Each card shows a question about one of three datasets, its expected answer and the SQL that computed it, with OK and Problem buttons and a note field. Progress is saved for the reviewer.",
+    h1: "Check the 60 test questions before they're frozen",
+    intro: `For each question, decide: is it clear, with only one sensible reading? Does the expected answer look right? Press <b>OK</b>, or <b>Problem</b> and write what's wrong. Your choices are saved as you go. "Dev" questions are used for tuning the agent; "test" questions are only used for the final score.`,
+    notes: [
+      note("owid: CO₂ by country, 1990–2022", `Our World in Data. Rows also include regions and groups (World, Europe, income groups) that have no ISO code, so "countries only" questions must leave them out.`),
+      note("taxi: 200,000 NYC taxi trips, Jan 2024", "Real trips plus a zone lookup table. Has refunds (negative amounts), missing passenger counts, and one trip dated outside January."),
+      note("shop: an invented online shop", `Orders, customers, products. Deliberately messy: duplicate order rows, dates in two formats (2024-03-15 and 15/03/2024), category spellings like "garden" and " Garden ", city names with trailing spaces.`),
+    ],
+    datasets: ["owid", "taxi", "shop"],
+  },
+  json: {
+    out: "review/json_questions.html", splits: ["json_dev", "json_test"],
+    title: "JSON Eval Question Review",
+    search: "A review checklist for 20 questions that test a data analyst agent on nested JSON: an invented helpdesk export of support tickets and agents. Each card shows a question, its expected answer and the SQL that computed it, with OK and Problem buttons and a note field. Progress is saved for the reviewer.",
+    h1: "Check the 20 JSON questions before they're frozen",
+    intro: `These test the agent on nested JSON. For each question, decide: is it clear, with only one sensible reading? Does the expected answer look right? Press <b>OK</b>, or <b>Problem</b> and write what's wrong. Your choices are saved as you go. "json_dev" questions may be used for tuning; "json_test" questions only for the final score.`,
+    notes: [
+      note("support_tickets: an invented helpdesk export, Jan–Jun 2025", `3,074 tickets, loaded from one JSON object {"tickets": [...]}. Each ticket nests a customer (plan, country), an assignee (or none), a list of tags, a list of messages (customer or agent, time, public or internal note) and a satisfaction rating (or none).`),
+      note("support_agents: 12 agents, JSON lines", "One agent per line with team, hire date and whether they're still active. A ticket's team is only recorded here, so team questions need a join."),
+      note("The traps", `The export repeats 50 tickets (count each ticket once by id). Priority is written "urgent", "Urgent" or "URGENT". One agent's team is "Tech" instead of "tech". Internal notes are agent messages the customer never saw, so they don't count as a response.`),
+    ],
+    datasets: ["support"],
+  },
+};
+
+const cfg = PAGES[process.argv[2] || "main"];
+if (!cfg) throw new Error(`unknown page; use one of: ${Object.keys(PAGES).join(", ")}`);
+const qs = fs.readFileSync(path.join(ROOT, "eval/questions.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l))
+  .filter((q) => cfg.splits.includes(q.split));
 const gold = JSON.parse(fs.readFileSync(path.join(ROOT, "eval/gold.json"), "utf8"));
 const shown = (q) => {
   if (!q.answerable) return "Can't be answered from this data";
@@ -18,6 +59,13 @@ const shown = (q) => {
 };
 const data = qs.map((q) => ({ id: q.id, split: q.split, ds: q.dataset, kind: q.kind.replace("_", " "), q: q.question,
   a: shown(q), aliases: q.aliases || [], sql: q.ref_sql || "", sql2: q.ref_sql2 || "" }));
-const tpl = fs.readFileSync(path.join(ROOT, "scripts/review_template.html"), "utf8");
-fs.writeFileSync(path.join(ROOT, "review/questions.html"), tpl.replace("/*DATA*/[]", JSON.stringify(data).replaceAll("<", "\\u003c")));
-console.log("review/questions.html:", data.length, "questions");
+const fill = { "/*TITLE*/": esc(cfg.title), "/*SEARCH*/": esc(cfg.search), "/*H1*/": esc(cfg.h1), "/*INTRO*/": cfg.intro,
+  "/*NOTES*/": `<div class="notes">\n${cfg.notes.join("\n")}\n</div>\n${filters(cfg.datasets)}`,
+  "/*DATA*/[]": JSON.stringify(data).replaceAll("<", "\\u003c") };
+let html = fs.readFileSync(path.join(ROOT, "scripts/review_template.html"), "utf8");
+for (const [k, v] of Object.entries(fill)) {
+  if (html.split(k).length !== 2) throw new Error(`template must contain ${k} exactly once`);
+  html = html.replace(k, () => v);
+}
+fs.writeFileSync(path.join(ROOT, cfg.out), html);
+console.log(`${cfg.out}: ${data.length} questions`);

@@ -39,11 +39,15 @@ review and run 3 times. The questions cover:
 | Every number in the answer traced to a query | ~80% (the rest: side remarks computed in the model's head) |
 | Cost per question | **~$0.001** |
 | Time per question | ~8 s, ~4 model calls |
+| Nested JSON (separate set: 20 questions on an invented helpdesk export, 15 frozen test) | **45/45** over 3 runs, plus 5/5 dev (prompt v2) |
 | Biggest file tested in the browser | **41M rows / 630 MB Parquet** (a year of NYC taxi trips): loads in 0.5 s, full scan in 2.5 s |
 
 All 5 misses are the same judgment call. The agent dropped rows it considered invalid (a 15,400-mile taxi trip,
 refunds with negative totals), answered with the cleaned figure, and stated the all-rows figure in its text. The
 gold answers use all rows, as the questions literally ask.
+
+The JSON set is saturated (100%), so it shows the agent handles nested objects, lists and joins across JSON files,
+not how it ranks against other setups.
 
 Details, every run, and what was fixed along the way: [eval/RESULTS.md](eval/RESULTS.md). Big files:
 [eval/BIGFILE.md](eval/BIGFILE.md).

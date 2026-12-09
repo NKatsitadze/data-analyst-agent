@@ -8,6 +8,7 @@ export const DATASETS = {
   owid: ["owid_co2.csv"],
   taxi: ["taxi_trips.parquet", "taxi_zones.csv"],
   shop: ["shop_orders.csv", "shop_customers.csv", "shop_products.csv"],
+  support: ["support_tickets.json", "support_agents.jsonl"],
 };
 
 // Opens a fresh in-process DuckDB with one dataset loaded and the sandbox on. Returns the async db interface

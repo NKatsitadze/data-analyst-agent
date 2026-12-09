@@ -171,9 +171,80 @@ for i, (ds, text) in enumerate([
 ], 1):
     q(f"x{i:02d}", "offtopic", ds, "off_topic", text, "none")
 
+# ---------- Support tickets, nested JSON (added 2026-12-10, after JSON uploads were added) ----------
+# support_tickets: loaded from a {"tickets": [...]} export; nested customer/assignee/satisfaction objects, a tags
+# list, a messages list. support_agents: JSON lines; the only place a ticket's team is recorded.
+# Mess: repeated tickets (count by id), priority casing, one team written "Tech", internal notes among messages.
+# Splits json_dev and json_test; like dev and test, json_test is frozen after review.
+T = "(SELECT DISTINCT * FROM support_tickets)"  # one row per ticket (the export repeats some)
+T2 = "(SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1)"
+FR = "(SELECT min(m.at) FROM unnest(messages) AS u(m) WHERE m.author = 'agent' AND m.public)"  # first public agent reply
+FR2 = "list_min(list_transform(list_filter(messages, x -> x.author = 'agent' AND x.public), x -> x.at))"
+H = "date_diff('second', created_at, {}) / 3600.0"  # hours from creation
+H2 = "epoch({} - created_at) / 3600"
+
+q("j01", "json_dev", "support", "messy_trap", "How many support tickets are in the export? Count each ticket once.", "number",
+  "SELECT count(DISTINCT id) FROM support_tickets", f"SELECT count(*) FROM {T2}", decimals=0)
+q("j02", "json_dev", "support", "nested", "How many tickets came from customers on the enterprise plan? Count each ticket once.", "number",
+  f"SELECT count(*) FROM {T} WHERE customer.plan = 'enterprise'",
+  "SELECT count(DISTINCT id) FROM support_tickets WHERE struct_extract(customer, 'plan') = 'enterprise'", decimals=0)
+q("j03", "json_dev", "support", "nested", "How many tickets are tagged 'refund'? Count each ticket once.", "number",
+  f"SELECT count(*) FROM {T} WHERE list_contains(tags, 'refund')",
+  "SELECT count(DISTINCT id) FROM support_tickets, unnest(tags) AS u(tag) WHERE tag = 'refund'", decimals=0)
+q("j04", "json_dev", "support", "join", "How many solved tickets were handled by agents on the tech team? Count each ticket once.", "number",
+  f"SELECT count(*) FROM {T} t JOIN support_agents a ON t.assignee.agent_id = a.agent_id WHERE t.status = 'solved' AND lower(trim(a.team)) = 'tech'",
+  f"SELECT count(*) FROM {T2} t WHERE t.status = 'solved' AND t.assignee.agent_id IN (SELECT agent_id FROM support_agents WHERE team ILIKE 'tech')", decimals=0)
+q("j05", "json_dev", "support", "unanswerable", "How much revenue did enterprise customers bring in?", "none")
+
+q("j06", "json_test", "support", "messy_trap", "How many tickets have urgent priority? Count each ticket once.", "number",
+  f"SELECT count(*) FROM {T} WHERE lower(trim(priority)) = 'urgent'",
+  "SELECT count(DISTINCT id) FROM support_tickets WHERE priority ILIKE 'urgent'", decimals=0)
+q("j07", "json_test", "support", "nested", "What is the average satisfaction rating of solved tickets from enterprise customers? Count each ticket once and give it with two decimals.", "number",
+  f"SELECT avg(satisfaction.rating) FROM {T} WHERE status = 'solved' AND customer.plan = 'enterprise'",
+  f"SELECT sum(satisfaction.rating) / count(satisfaction.rating) FROM {T2} WHERE status = 'solved' AND customer.plan = 'enterprise' AND satisfaction IS NOT NULL", decimals=2)
+q("j08", "json_test", "support", "nested", "What is the median time to first response, in hours, for tickets that got one? The first response is the first public message from an agent; internal notes don't count. Count each ticket once and give it with one decimal.", "number",
+  f"SELECT median({H.format(FR)}) FROM {T} WHERE {FR} IS NOT NULL",
+  f"SELECT quantile_cont({H2.format(FR2)}, 0.5) FROM {T2} WHERE {FR2} IS NOT NULL", decimals=1)
+q("j09", "json_test", "support", "ranking", "Which channel has the shortest average time to first response? The first response is the first public message from an agent.", "text",
+  f"SELECT channel FROM {T} WHERE {FR} IS NOT NULL GROUP BY 1 ORDER BY avg({H.format(FR)}) LIMIT 1",
+  f"SELECT channel FROM {T2} WHERE {FR2} IS NOT NULL GROUP BY 1 ORDER BY avg({H2.format(FR2)}) LIMIT 1")
+q("j10", "json_test", "support", "time_comparison", "In which week were the most tickets tagged 'outage' created? Give the Monday of that week as YYYY-MM-DD. Count each ticket once.", "date",
+  f"SELECT strftime(date_trunc('week', created_at), '%Y-%m-%d') FROM {T} WHERE list_contains(tags, 'outage') GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
+  f"SELECT strftime(created_at::DATE - (isodow(created_at) - 1)::INT, '%Y-%m-%d') FROM {T2} WHERE 'outage' IN (SELECT unnest(tags)) GROUP BY 1 ORDER BY count(*) DESC LIMIT 1")
+q("j11", "json_test", "support", "nested", "What is the average number of messages per ticket, counting every message including internal notes? Count each ticket once and give it with two decimals.", "number",
+  f"SELECT avg(len(messages)) FROM {T}",
+  f"SELECT count(*) / (SELECT count(*) FROM {T2}) FROM {T2}, unnest(messages)", decimals=2)
+q("j12", "json_test", "support", "ranking", "List the 3 most common ticket tags, most common first. Count each ticket once.", "list",
+  f"SELECT tag FROM {T}, unnest(tags) AS u(tag) GROUP BY 1 ORDER BY count(*) DESC LIMIT 3",
+  f"SELECT tag FROM (SELECT DISTINCT id, unnest(tags) AS tag FROM support_tickets) GROUP BY 1 ORDER BY count(*) DESC LIMIT 3", ordered=True)
+q("j13", "json_test", "support", "nested", "How many open tickets have no assignee? Count each ticket once.", "number",
+  f"SELECT count(*) FROM {T} WHERE status = 'open' AND assignee IS NULL",
+  f"SELECT count(*) FROM {T2} WHERE status = 'open' AND assignee.agent_id IS NULL", decimals=0)
+q("j14", "json_test", "support", "aggregation", "What percentage of solved tickets received a satisfaction rating? Count each ticket once and give the percentage with one decimal.", "number",
+  f"SELECT count(satisfaction) * 100.0 / count(*) FROM {T} WHERE status = 'solved'",
+  f"SELECT avg(CASE WHEN satisfaction.rating IS NOT NULL THEN 100.0 ELSE 0 END) FROM {T2} WHERE status = 'solved'", decimals=1)
+q("j15", "json_test", "support", "time_comparison", "What is the average resolution time, in hours from creation to resolution, of solved tickets from enterprise customers? Count each ticket once and give it with one decimal.", "number",
+  f"SELECT avg({H.format('resolved_at')}) FROM {T} WHERE status = 'solved' AND customer.plan = 'enterprise'",
+  f"SELECT avg({H2.format('resolved_at')}) FROM {T2} WHERE status = 'solved' AND customer.plan = 'enterprise'", decimals=1)
+q("j16", "json_test", "support", "join", "How many tickets were assigned to agents who are no longer active? Count each ticket once.", "number",
+  f"SELECT count(*) FROM {T} t JOIN support_agents a ON t.assignee.agent_id = a.agent_id WHERE NOT a.active",
+  f"SELECT count(*) FROM {T2} WHERE assignee.agent_id IN (SELECT agent_id FROM support_agents WHERE active = false)", decimals=0)
+q("j17", "json_test", "support", "time_comparison", "Which month of 2025 had the most tickets created? Count each ticket once.", "text",
+  f"SELECT monthname(created_at) FROM {T} GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
+  f"SELECT monthname(make_date(2025, month(created_at)::INT, 1)) FROM {T2} GROUP BY month(created_at) ORDER BY count(*) DESC LIMIT 1",
+  aliases=["March 2025", "2025-03", "Mar 2025"])
+q("j18", "json_test", "support", "nested", "How many tickets contain at least one internal note (an agent message that isn't public)? Count each ticket once.", "number",
+  f"SELECT count(*) FROM {T} WHERE len(list_filter(messages, m -> NOT m.public)) > 0",
+  "SELECT count(DISTINCT id) FROM support_tickets, unnest(messages) AS u(m) WHERE m.author = 'agent' AND NOT m.public", decimals=0)
+q("j19", "json_test", "support", "unanswerable", "How long did phone calls with customers last on average?", "none")
+q("j20", "json_test", "support", "join", "Which agent has the highest average satisfaction rating, among agents with at least 30 rated tickets? Give the agent's name. Count each ticket once.", "text",
+  f"SELECT a.name FROM {T} t JOIN support_agents a ON t.assignee.agent_id = a.agent_id WHERE t.satisfaction.rating IS NOT NULL GROUP BY a.name HAVING count(*) >= 30 ORDER BY avg(t.satisfaction.rating) DESC LIMIT 1",
+  f"SELECT assignee.name FROM {T2} WHERE satisfaction IS NOT NULL GROUP BY 1 HAVING count(satisfaction.rating) >= 30 ORDER BY sum(satisfaction.rating) / count(satisfaction.rating) DESC LIMIT 1")
+
 ids = [x["id"] for x in Q]
-assert len(ids) == len(set(ids)) == 70, len(ids)
+assert len(ids) == len(set(ids)) == 90, len(ids)
 out = pathlib.Path(__file__).resolve().parent.parent / "eval" / "questions.jsonl"
 out.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in Q))
-print(len(Q), "questions:", sum(x["split"] == "dev" for x in Q), "dev,", sum(x["split"] == "test" for x in Q), "test,",
-      sum(x["split"] == "offtopic" for x in Q), "off-topic,", sum(not x["answerable"] for x in Q), "unanswerable")
+count = lambda s: sum(x["split"] == s for x in Q)
+print(len(Q), "questions:", count("dev"), "dev,", count("test"), "test,", count("offtopic"), "off-topic,",
+      count("json_dev"), "json_dev,", count("json_test"), "json_test,", sum(not x["answerable"] for x in Q), "unanswerable")

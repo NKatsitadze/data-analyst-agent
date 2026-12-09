@@ -1,0 +1,25 @@
+{
+ "split": "json_test",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v2",
+ "label": "json-test-2",
+ "questions": [
+  "j06",
+  "j07",
+  "j08",
+  "j09",
+  "j10",
+  "j11",
+  "j12",
+  "j13",
+  "j14",
+  "j15",
+  "j16",
+  "j17",
+  "j18",
+  "j19",
+  "j20"
+ ]
+}

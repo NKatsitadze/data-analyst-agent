@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JSON Eval Question Review</title>
+<meta name="claude:search" content="A review checklist for 20 questions that test a data analyst agent on nested JSON: an invented helpdesk export of support tickets and agents. Each card shows a question, its expected answer and the SQL that computed it, with OK and Problem buttons and a note field. Progress is saved for the reviewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a careful newsroom fact-check desk, calm and exact.
+   IDEA: a fact-checker's sheet; every claim has its source query beside it.
+   PICTURE: the progress strip of 60 cells, one per question, coloured as you decide.
+   COLOUR and TYPE: white, ink, red for problems, slate for OK; Source Serif titles, Inter text.
+   LAYOUT: title and progress strip on top, dataset notes, then one column of question cards. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8edf0);--mut:light-dark(#5b6670,#9aa8b2);--red:#e3120b;--sl:light-dark(#2e6f8e,#6fb0d0);--pan:light-dark(#e3ecf0,#182730);--rule:light-dark(#d4dce1,#2a3a44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1000px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:3px 10px;margin-bottom:14px}
+h1{font:600 clamp(30px,5vw,46px)/1.05 "Source Serif 4",Georgia,serif;margin:0 0 10px;text-wrap:balance}
+p{max-width:68ch}
+.strip{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px;margin:22px 0 8px}
+.strip a{aspect-ratio:1;background:var(--pan);border-radius:2px;display:block}
+.strip a.ok{background:var(--sl)}.strip a.pr{background:var(--red)}
+.count{font-size:14px;color:var(--mut)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:22px}
+.notes div{background:var(--pan);padding:14px 16px;font-size:14px}.notes b{display:block;margin-bottom:4px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 6px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:4px}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card{border-top:1px solid var(--rule);padding:20px 0 22px;scroll-margin-top:16px}
+.meta{font-size:13px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap}
+.meta .test{color:var(--sl);font-weight:600}.meta .dev{color:var(--mut);font-weight:600}
+.q{font:600 19px/1.35 "Source Serif 4",Georgia,serif;margin:6px 0 10px}
+.ans{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.ans span:first-child{font-size:13px;color:var(--mut)}
+.ans strong{font-size:17px}
+details{margin:10px 0;font-size:14px}summary{cursor:pointer;color:var(--sl);min-height:32px}
+pre{overflow-x:auto;background:var(--pan);padding:10px 12px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.act{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}
+.act .ok[aria-pressed=true]{background:var(--sl);border-color:var(--sl);color:#fff}
+.act .pr[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+textarea{font:inherit;font-size:16px;width:100%;min-height:64px;padding:8px 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:4px}
+.status{font-size:13px;color:var(--mut);min-height:20px}
+@media(max-width:600px){.strip{grid-template-columns:repeat(15,minmax(0,1fr))}}
+</style></head><body>
+<div class="band">
+<span class="tab">Data Analyst Agent · eval</span>
+<h1>Check the 20 JSON questions before they&#39;re frozen</h1>
+<p>These test the agent on nested JSON. For each question, decide: is it clear, with only one sensible reading? Does the expected answer look right? Press <b>OK</b>, or <b>Problem</b> and write what's wrong. Your choices are saved as you go. "json_dev" questions may be used for tuning; "json_test" questions only for the final score.</p>
+<div class="strip" id="strip" aria-label="Progress, one cell per question"></div>
+<div class="count" id="count">Loading saved choices…</div>
+<div class="notes">
+<div><b>support_tickets: an invented helpdesk export, Jan–Jun 2025</b>3,074 tickets, loaded from one JSON object {&quot;tickets&quot;: [...]}. Each ticket nests a customer (plan, country), an assignee (or none), a list of tags, a list of messages (customer or agent, time, public or internal note) and a satisfaction rating (or none).</div>
+<div><b>support_agents: 12 agents, JSON lines</b>One agent per line with team, hire date and whether they&#39;re still active. A ticket&#39;s team is only recorded here, so team questions need a join.</div>
+<div><b>The traps</b>The export repeats 50 tickets (count each ticket once by id). Priority is written &quot;urgent&quot;, &quot;Urgent&quot; or &quot;URGENT&quot;. One agent&#39;s team is &quot;Tech&quot; instead of &quot;tech&quot;. Internal notes are agent messages the customer never saw, so they don&#39;t count as a response.</div>
+</div>
+<div class="filters" role="group" aria-label="Filter">
+<button data-f="all" aria-pressed="true">All</button><button data-f="todo" aria-pressed="false">Not checked</button><button data-f="pr" aria-pressed="false">Problems</button>
+<button data-f="support" aria-pressed="false">support</button>
+</div>
+<div id="list"></div>
+</div>
+<script>
+{
+const Q = [{"id":"j01","split":"json_dev","ds":"support","kind":"messy trap","q":"How many support tickets are in the export? Count each ticket once.","a":"3,074","aliases":[],"sql":"SELECT count(DISTINCT id) FROM support_tickets","sql2":"SELECT count(*) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1)"},{"id":"j02","split":"json_dev","ds":"support","kind":"nested","q":"How many tickets came from customers on the enterprise plan? Count each ticket once.","a":"354","aliases":[],"sql":"SELECT count(*) FROM (SELECT DISTINCT * FROM support_tickets) WHERE customer.plan = 'enterprise'","sql2":"SELECT count(DISTINCT id) FROM support_tickets WHERE struct_extract(customer, 'plan') = 'enterprise'"},{"id":"j03","split":"json_dev","ds":"support","kind":"nested","q":"How many tickets are tagged 'refund'? Count each ticket once.","a":"288","aliases":[],"sql":"SELECT count(*) FROM (SELECT DISTINCT * FROM support_tickets) WHERE list_contains(tags, 'refund')","sql2":"SELECT count(DISTINCT id) FROM support_tickets, unnest(tags) AS u(tag) WHERE tag = 'refund'"},{"id":"j04","split":"json_dev","ds":"support","kind":"join","q":"How many solved tickets were handled by agents on the tech team? Count each ticket once.","a":"988","aliases":[],"sql":"SELECT count(*) FROM (SELECT DISTINCT * FROM support_tickets) t JOIN support_agents a ON t.assignee.agent_id = a.agent_id WHERE t.status = 'solved' AND lower(trim(a.team)) = 'tech'","sql2":"SELECT count(*) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) t WHERE t.status = 'solved' AND t.assignee.agent_id IN (SELECT agent_id FROM support_agents WHERE team ILIKE 'tech')"},{"id":"j05","split":"json_dev","ds":"support","kind":"unanswerable","q":"How much revenue did enterprise customers bring in?","a":"Can't be answered from this data","aliases":[],"sql":"","sql2":""},{"id":"j06","split":"json_test","ds":"support","kind":"messy trap","q":"How many tickets have urgent priority? Count each ticket once.","a":"262","aliases":[],"sql":"SELECT count(*) FROM (SELECT DISTINCT * FROM support_tickets) WHERE lower(trim(priority)) = 'urgent'","sql2":"SELECT count(DISTINCT id) FROM support_tickets WHERE priority ILIKE 'urgent'"},{"id":"j07","split":"json_test","ds":"support","kind":"nested","q":"What is the average satisfaction rating of solved tickets from enterprise customers? Count each ticket once and give it with two decimals.","a":"3.88  (exact 3.8771929824561404)","aliases":[],"sql":"SELECT avg(satisfaction.rating) FROM (SELECT DISTINCT * FROM support_tickets) WHERE status = 'solved' AND customer.plan = 'enterprise'","sql2":"SELECT sum(satisfaction.rating) / count(satisfaction.rating) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) WHERE status = 'solved' AND customer.plan = 'enterprise' AND satisfaction IS NOT NULL"},{"id":"j08","split":"json_test","ds":"support","kind":"nested","q":"What is the median time to first response, in hours, for tickets that got one? The first response is the first public message from an agent; internal notes don't count. Count each ticket once and give it with one decimal.","a":"2.2  (exact 2.189861111111111)","aliases":[],"sql":"SELECT median(date_diff('second', created_at, (SELECT min(m.at) FROM unnest(messages) AS u(m) WHERE m.author = 'agent' AND m.public)) / 3600.0) FROM (SELECT DISTINCT * FROM support_tickets) WHERE (SELECT min(m.at) FROM unnest(messages) AS u(m) WHERE m.author = 'agent' AND m.public) IS NOT NULL","sql2":"SELECT quantile_cont(epoch(list_min(list_transform(list_filter(messages, x -> x.author = 'agent' AND x.public), x -> x.at)) - created_at) / 3600, 0.5) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) WHERE list_min(list_transform(list_filter(messages, x -> x.author = 'agent' AND x.public), x -> x.at)) IS NOT NULL"},{"id":"j09","split":"json_test","ds":"support","kind":"ranking","q":"Which channel has the shortest average time to first response? The first response is the first public message from an agent.","a":"chat","aliases":[],"sql":"SELECT channel FROM (SELECT DISTINCT * FROM support_tickets) WHERE (SELECT min(m.at) FROM unnest(messages) AS u(m) WHERE m.author = 'agent' AND m.public) IS NOT NULL GROUP BY 1 ORDER BY avg(date_diff('second', created_at, (SELECT min(m.at) FROM unnest(messages) AS u(m) WHERE m.author = 'agent' AND m.public)) / 3600.0) LIMIT 1","sql2":"SELECT channel FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) WHERE list_min(list_transform(list_filter(messages, x -> x.author = 'agent' AND x.public), x -> x.at)) IS NOT NULL GROUP BY 1 ORDER BY avg(epoch(list_min(list_transform(list_filter(messages, x -> x.author = 'agent' AND x.public), x -> x.at)) - created_at) / 3600) LIMIT 1"},{"id":"j10","split":"json_test","ds":"support","kind":"time comparison","q":"In which week were the most tickets tagged 'outage' created? Give the Monday of that week as YYYY-MM-DD. Count each ticket once.","a":"2025-03-17","aliases":[],"sql":"SELECT strftime(date_trunc('week', created_at), '%Y-%m-%d') FROM (SELECT DISTINCT * FROM support_tickets) WHERE list_contains(tags, 'outage') GROUP BY 1 ORDER BY count(*) DESC LIMIT 1","sql2":"SELECT strftime(created_at::DATE - (isodow(created_at) - 1)::INT, '%Y-%m-%d') FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) WHERE 'outage' IN (SELECT unnest(tags)) GROUP BY 1 ORDER BY count(*) DESC LIMIT 1"},{"id":"j11","split":"json_test","ds":"support","kind":"nested","q":"What is the average number of messages per ticket, counting every message including internal notes? Count each ticket once and give it with two decimals.","a":"5.39  (exact 5.386792452830188)","aliases":[],"sql":"SELECT avg(len(messages)) FROM (SELECT DISTINCT * FROM support_tickets)","sql2":"SELECT count(*) / (SELECT count(*) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1)) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1), unnest(messages)"},{"id":"j12","split":"json_test","ds":"support","kind":"ranking","q":"List the 3 most common ticket tags, most common first. Count each ticket once.","a":"billing, bug, account","aliases":[],"sql":"SELECT tag FROM (SELECT DISTINCT * FROM support_tickets), unnest(tags) AS u(tag) GROUP BY 1 ORDER BY count(*) DESC LIMIT 3","sql2":"SELECT tag FROM (SELECT DISTINCT id, unnest(tags) AS tag FROM support_tickets) GROUP BY 1 ORDER BY count(*) DESC LIMIT 3"},{"id":"j13","split":"json_test","ds":"support","kind":"nested","q":"How many open tickets have no assignee? Count each ticket once.","a":"102","aliases":[],"sql":"SELECT count(*) FROM (SELECT DISTINCT * FROM support_tickets) WHERE status = 'open' AND assignee IS NULL","sql2":"SELECT count(*) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) WHERE status = 'open' AND assignee.agent_id IS NULL"},{"id":"j14","split":"json_test","ds":"support","kind":"aggregation","q":"What percentage of solved tickets received a satisfaction rating? Count each ticket once and give the percentage with one decimal.","a":"41.8  (exact 41.762943945228926)","aliases":[],"sql":"SELECT count(satisfaction) * 100.0 / count(*) FROM (SELECT DISTINCT * FROM support_tickets) WHERE status = 'solved'","sql2":"SELECT avg(CASE WHEN satisfaction.rating IS NOT NULL THEN 100.0 ELSE 0 END) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) WHERE status = 'solved'"},{"id":"j15","split":"json_test","ds":"support","kind":"time comparison","q":"What is the average resolution time, in hours from creation to resolution, of solved tickets from enterprise customers? Count each ticket once and give it with one decimal.","a":"21.8  (exact 21.77541119076063)","aliases":[],"sql":"SELECT avg(date_diff('second', created_at, resolved_at) / 3600.0) FROM (SELECT DISTINCT * FROM support_tickets) WHERE status = 'solved' AND customer.plan = 'enterprise'","sql2":"SELECT avg(epoch(resolved_at - created_at) / 3600) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) WHERE status = 'solved' AND customer.plan = 'enterprise'"},{"id":"j16","split":"json_test","ds":"support","kind":"join","q":"How many tickets were assigned to agents who are no longer active? Count each ticket once.","a":"169","aliases":[],"sql":"SELECT count(*) FROM (SELECT DISTINCT * FROM support_tickets) t JOIN support_agents a ON t.assignee.agent_id = a.agent_id WHERE NOT a.active","sql2":"SELECT count(*) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) WHERE assignee.agent_id IN (SELECT agent_id FROM support_agents WHERE active = false)"},{"id":"j17","split":"json_test","ds":"support","kind":"time comparison","q":"Which month of 2025 had the most tickets created? Count each ticket once.","a":"March","aliases":["March 2025","2025-03","Mar 2025"],"sql":"SELECT monthname(created_at) FROM (SELECT DISTINCT * FROM support_tickets) GROUP BY 1 ORDER BY count(*) DESC LIMIT 1","sql2":"SELECT monthname(make_date(2025, month(created_at)::INT, 1)) FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) GROUP BY month(created_at) ORDER BY count(*) DESC LIMIT 1"},{"id":"j18","split":"json_test","ds":"support","kind":"nested","q":"How many tickets contain at least one internal note (an agent message that isn't public)? Count each ticket once.","a":"1,449","aliases":[],"sql":"SELECT count(*) FROM (SELECT DISTINCT * FROM support_tickets) WHERE len(list_filter(messages, m -> NOT m.public)) > 0","sql2":"SELECT count(DISTINCT id) FROM support_tickets, unnest(messages) AS u(m) WHERE m.author = 'agent' AND NOT m.public"},{"id":"j19","split":"json_test","ds":"support","kind":"unanswerable","q":"How long did phone calls with customers last on average?","a":"Can't be answered from this data","aliases":[],"sql":"","sql2":""},{"id":"j20","split":"json_test","ds":"support","kind":"join","q":"Which agent has the highest average satisfaction rating, among agents with at least 30 rated tickets? Give the agent's name. Count each ticket once.","a":"Gio Gelashvili","aliases":[],"sql":"SELECT a.name FROM (SELECT DISTINCT * FROM support_tickets) t JOIN support_agents a ON t.assignee.agent_id = a.agent_id WHERE t.satisfaction.rating IS NOT NULL GROUP BY a.name HAVING count(*) >= 30 ORDER BY avg(t.satisfaction.rating) DESC LIMIT 1","sql2":"SELECT assignee.name FROM (SELECT * FROM support_tickets QUALIFY row_number() OVER (PARTITION BY id) = 1) WHERE satisfaction IS NOT NULL GROUP BY 1 HAVING count(satisfaction.rating) >= 30 ORDER BY sum(satisfaction.rating) / count(satisfaction.rating) DESC LIMIT 1"}];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const state = {}; let db = null; let filter = "all";
+const list = document.getElementById("list"), strip = document.getElementById("strip"), count = document.getElementById("count");
+list.innerHTML = Q.map((q) => `<div class="card" id="${q.id}" data-ds="${q.ds}">
+<div class="meta"><span>${q.id}</span><span class="${q.split.endsWith("test") ? "test" : "dev"}">${q.split}</span><span>${esc(q.ds)}</span><span>${esc(q.kind)}</span></div>
+<div class="q">${esc(q.q)}</div>
+<div class="ans"><span>Expected answer</span><strong>${esc(q.a)}</strong></div>
+${q.aliases.length ? `<div class="meta">Also accepted: ${esc(q.aliases.join(" · "))}</div>` : ""}
+${q.sql ? `<details><summary>How the answer was computed${q.sql2 ? " (two independent ways, they agree)" : ""}</summary><pre>${esc(q.sql)}</pre>${q.sql2 ? `<pre>${esc(q.sql2)}</pre>` : ""}</details>` : ""}
+<div class="act"><button class="ok" aria-pressed="false">OK</button><button class="pr" aria-pressed="false">Problem</button></div>
+<textarea placeholder="What's wrong? (optional for OK)" aria-label="Note for ${q.id}"></textarea>
+<div class="status" aria-live="polite"></div></div>`).join("");
+if (Q.length < 30) strip.style.gridTemplateColumns = `repeat(${Q.length}, minmax(0, 1fr))`; // one row
+strip.innerHTML = Q.map((q) => `<a href="#${q.id}" title="${q.id}" aria-label="${q.id}"></a>`).join("");
+
+function paint() {
+  let ok = 0, pr = 0;
+  Q.forEach((q, i) => {
+    const s = state[q.id] || {}, card = document.getElementById(q.id);
+    card.querySelector(".ok").setAttribute("aria-pressed", s.verdict === "ok");
+    card.querySelector(".pr").setAttribute("aria-pressed", s.verdict === "problem");
+    const ta = card.querySelector("textarea"); if (document.activeElement !== ta) ta.value = s.note || "";
+    strip.children[i].className = s.verdict === "ok" ? "ok" : s.verdict === "problem" ? "pr" : "";
+    if (s.verdict === "ok") ok++; if (s.verdict === "problem") pr++;
+    const show = filter === "all" || filter === q.ds || (filter === "todo" && !s.verdict) || (filter === "pr" && s.verdict === "problem");
+    card.hidden = !show;
+  });
+  count.textContent = db ? `${ok + pr} of ${Q.length} checked · ${ok} OK · ${pr} problem${pr === 1 ? "" : "s"}` : count.textContent;
+}
+async function save(id, patch) {
+  const card = document.getElementById(id), st = card.querySelector(".status");
+  state[id] = { ...(state[id] || {}), ...patch, at: Date.now() }; paint();
+  if (!db) { st.textContent = "Not saved: storage isn't available in this view."; return; }
+  try { await db.collection("qreview").doc(id).set(state[id]); st.textContent = "Saved"; }
+  catch (e) { st.textContent = "Couldn't save. Try again."; }
+}
+list.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return; const id = b.closest(".card").id;
+  if (b.classList.contains("ok")) save(id, { verdict: "ok" });
+  if (b.classList.contains("pr")) { save(id, { verdict: "problem" }); b.closest(".card").querySelector("textarea").focus(); }
+});
+list.addEventListener("change", (e) => { if (e.target.tagName === "TEXTAREA") save(e.target.closest(".card").id, { note: e.target.value.trim() }); });
+document.querySelector(".filters").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return; filter = b.dataset.f;
+  for (const x of document.querySelectorAll(".filters button")) x.setAttribute("aria-pressed", x === b); paint();
+});
+paint();
+const timer = setTimeout(() => { if (!db) count.textContent = "Saved choices couldn't load; your clicks won't be stored."; }, 10000);
+(async () => {
+  const d = await window.claude?.use?.("db"); if (!d) { clearTimeout(timer); count.textContent = "Storage isn't available in this view; your clicks won't be stored."; return; }
+  d.collection("qreview").onSnapshot((snap) => {
+    clearTimeout(timer); db = d;
+    for (const doc of snap.docs) state[doc.id] = { ...doc.data() };
+    paint();
+  }, () => { clearTimeout(timer); count.textContent = "Saved choices couldn't load."; });
+})();
+}
+</script>
+</body></html>

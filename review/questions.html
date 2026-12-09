@@ -44,14 +44,14 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:64px;padding:8px 10px
 </style></head><body>
 <div class="band">
 <span class="tab">Data Analyst Agent · eval</span>
-<h1>Check the 60 test questions before they're frozen</h1>
+<h1>Check the 60 test questions before they&#39;re frozen</h1>
 <p>For each question, decide: is it clear, with only one sensible reading? Does the expected answer look right? Press <b>OK</b>, or <b>Problem</b> and write what's wrong. Your choices are saved as you go. "Dev" questions are used for tuning the agent; "test" questions are only used for the final score.</p>
 <div class="strip" id="strip" aria-label="Progress, one cell per question"></div>
 <div class="count" id="count">Loading saved choices…</div>
 <div class="notes">
-<div><b>owid: CO₂ by country, 1990–2022</b>Our World in Data. Rows also include regions and groups (World, Europe, income groups) that have no ISO code, so "countries only" questions must leave them out.</div>
+<div><b>owid: CO₂ by country, 1990–2022</b>Our World in Data. Rows also include regions and groups (World, Europe, income groups) that have no ISO code, so &quot;countries only&quot; questions must leave them out.</div>
 <div><b>taxi: 200,000 NYC taxi trips, Jan 2024</b>Real trips plus a zone lookup table. Has refunds (negative amounts), missing passenger counts, and one trip dated outside January.</div>
-<div><b>shop: an invented online shop</b>Orders, customers, products. Deliberately messy: duplicate order rows, dates in two formats (2024-03-15 and 15/03/2024), category spellings like "garden" and " Garden ", city names with trailing spaces.</div>
+<div><b>shop: an invented online shop</b>Orders, customers, products. Deliberately messy: duplicate order rows, dates in two formats (2024-03-15 and 15/03/2024), category spellings like &quot;garden&quot; and &quot; Garden &quot;, city names with trailing spaces.</div>
 </div>
 <div class="filters" role="group" aria-label="Filter">
 <button data-f="all" aria-pressed="true">All</button><button data-f="todo" aria-pressed="false">Not checked</button><button data-f="pr" aria-pressed="false">Problems</button>
@@ -66,7 +66,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const state = {}; let db = null; let filter = "all";
 const list = document.getElementById("list"), strip = document.getElementById("strip"), count = document.getElementById("count");
 list.innerHTML = Q.map((q) => `<div class="card" id="${q.id}" data-ds="${q.ds}">
-<div class="meta"><span>${q.id}</span><span class="${q.split}">${q.split}</span><span>${esc(q.ds)}</span><span>${esc(q.kind)}</span></div>
+<div class="meta"><span>${q.id}</span><span class="${q.split.endsWith("test") ? "test" : "dev"}">${q.split}</span><span>${esc(q.ds)}</span><span>${esc(q.kind)}</span></div>
 <div class="q">${esc(q.q)}</div>
 <div class="ans"><span>Expected answer</span><strong>${esc(q.a)}</strong></div>
 ${q.aliases.length ? `<div class="meta">Also accepted: ${esc(q.aliases.join(" · "))}</div>` : ""}
@@ -74,6 +74,7 @@ ${q.sql ? `<details><summary>How the answer was computed${q.sql2 ? " (two indepe
 <div class="act"><button class="ok" aria-pressed="false">OK</button><button class="pr" aria-pressed="false">Problem</button></div>
 <textarea placeholder="What's wrong? (optional for OK)" aria-label="Note for ${q.id}"></textarea>
 <div class="status" aria-live="polite"></div></div>`).join("");
+if (Q.length < 30) strip.style.gridTemplateColumns = `repeat(${Q.length}, minmax(0, 1fr))`; // one row
 strip.innerHTML = Q.map((q) => `<a href="#${q.id}" title="${q.id}" aria-label="${q.id}"></a>`).join("");
 
 function paint() {

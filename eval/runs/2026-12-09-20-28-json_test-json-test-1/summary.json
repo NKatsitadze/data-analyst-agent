@@ -1,0 +1,33 @@
+{
+ "run": "2026-12-09-20-28-json_test-json-test-1",
+ "split": "json_test",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v2",
+ "label": "json-test-1",
+ "questions": 15,
+ "scored": 15,
+ "failures": 0,
+ "correct": 15,
+ "accuracy": "100.0%",
+ "by_dataset": "support 15/15",
+ "by_kind": "messy_trap 1/1, nested 5/5, time_comparison 3/3, ranking 2/2, aggregation 1/1, join 2/2, unanswerable 1/1",
+ "statuses": {
+  "answered": 15
+ },
+ "avg_steps": 4.27,
+ "avg_tool_errors": 0.13,
+ "grounded": "92.9%",
+ "value_grounded": "100.0%",
+ "usage": {
+  "input_tokens": 158,
+  "output_tokens": 19544,
+  "cache_read_input_tokens": 161502,
+  "cache_creation_input_tokens": 69781
+ },
+ "cache_read_share": "69.8%",
+ "cost_total": 0.0201,
+ "cost_per_question": 0.00134,
+ "avg_seconds": 8.3
+}

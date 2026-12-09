@@ -1,0 +1,12 @@
+{"agent_id":"A01","name":"Nino Beridze","team":"billing","hired_on":"2022-03-01","active":true}
+{"agent_id":"A02","name":"Levan Lomidze","team":"billing","hired_on":"2023-06-12","active":true}
+{"agent_id":"A03","name":"Tamar Dvali","team":"billing","hired_on":"2021-11-08","active":false}
+{"agent_id":"A04","name":"Saba Nozadze","team":"billing","hired_on":"2024-09-02","active":true}
+{"agent_id":"A05","name":"Mariam Chikovani","team":"tech","hired_on":"2020-05-18","active":true}
+{"agent_id":"A06","name":"David Kapanadze","team":"tech","hired_on":"2022-01-10","active":true}
+{"agent_id":"A07","name":"Elene Maisuradze","team":"Tech","hired_on":"2023-02-20","active":true}
+{"agent_id":"A08","name":"Irakli Tsiklauri","team":"tech","hired_on":"2021-08-30","active":false}
+{"agent_id":"A09","name":"Keti Abuladze","team":"tech","hired_on":"2024-04-15","active":true}
+{"agent_id":"A10","name":"Gio Gelashvili","team":"general","hired_on":"2022-10-03","active":true}
+{"agent_id":"A11","name":"Salome Bolkvadze","team":"general","hired_on":"2023-09-25","active":true}
+{"agent_id":"A12","name":"Lasha Jgharkava","team":"general","hired_on":"2024-01-08","active":true}
