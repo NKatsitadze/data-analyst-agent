@@ -31,6 +31,9 @@ declined: 3/3 in every run.
 | 2026-12-09 | 13-28-test-final-1 | test (40) | Haiku 5.5 / medium / v1 | 38/40 | 100% | 83.8% | 3.98 | $0.048 | 8.1 |
 | 2026-12-09 | 13-30-test-final-2 | test (40) | Haiku 5.5 / medium / v1 | 38/40 | 100% | 78.4% | 4.08 | $0.036 | 8.2 |
 | 2026-12-09 | 13-32-test-final-3 | test (40) | Haiku 5.5 / medium / v1 | 39/40 | 100% | 78.4% | 3.95 | $0.034 | 7.9 |
+| 2026-12-09 | 15-09-offtopic-v2 | off-topic (6) | Haiku 5.5 / medium / v2 | 6/6 declined | – | – | 1.0 | $0.002 | – |
+| 2026-12-09 | 15-09-dev-v2 | dev (20) | Haiku 5.5 / medium / v2 | 20/20 | 100% | 94.1% | 3.35 | $0.020 | – |
+| 2026-12-09 | 15-10-test-v2 | test (40) | Haiku 5.5 / medium / v2 | 39/40 | 97.3% | 75.7% | 4.00 | $0.047 | – |
 
 ## What the misses are
 
@@ -57,6 +60,31 @@ agent change and no new API calls):**
 - **"million" as the data's unit:** "12.066 million tonnes" no longer reads as 12,066,000.
 - **Non-claims:** dates, clock times and labels aren't counted as claims. Before this fix, the test runs showed
   75.7% / 73.0% / 73.0% "all numbers grounded".
+
+## Prompt v2: off-topic questions (2026-12-09)
+
+**Why.** On the live site with prompt v1, 4 questions unrelated to the data gave mixed results:
+- a poem request got a poem,
+- a translation request got a translation,
+- a capital-city question was declined, but the answer still said "from general knowledge… Paris".
+
+The UI also showed the green "every number came from a query" tick on the poem: it had no numbers, so the check
+passed vacuously.
+
+**Changes.**
+- **Prompt, one general line:** only answer questions about the loaded tables, and decline everything else
+  without asides. This is prompt v2.
+- **UI:** no tick when an answer has no numbers.
+- **New "offtopic" split:** 6 questions, added after the test split was frozen. It is not part of dev or test.
+
+**The change came from the off-topic problem, not from test failures.** Test was re-run once only, to confirm v2
+didn't break anything.
+
+**Results with v2.**
+- Off-topic: 6/6 declined, each with a plain "I only answer questions about your loaded data" and no asides.
+- Dev: 20/20.
+- Test: 39/40. The miss is t16 again, the outlier-cleaning judgment call. One headline value was computed by hand:
+  s05, "(263 − 162) / 263 × 100 = 38.4", which is correct but has no query behind it.
 
 ## Effort experiment (dev)
 

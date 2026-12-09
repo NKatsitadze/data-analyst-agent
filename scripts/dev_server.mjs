@@ -16,7 +16,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 let n = 0;
 const use = (name, input) => ({ type: "tool_use", id: `toolu_mock${++n}`, name, input });
 // A scripted model that uses real tools on whatever tables are loaded. Question keywords pick a scenario:
-// "unanswerable", "ungrounded", "loop" (runs out of steps), "refuse", "sandbox" (forbidden queries first); anything else gets a normal 3-step answer.
+// "unanswerable", "ungrounded", "loop" (runs out of steps), "refuse", "sandbox" (forbidden queries first), "no numbers"; anything else gets a normal 3-step answer.
 function mockReply(messages) {
   const q = messages[0].content;
   const table = q.match(/Loaded tables: ([^,\n]+)/)[1].trim();
@@ -40,6 +40,7 @@ function mockReply(messages) {
   ]);
   const last = JSON.stringify(messages.at(-1).content);
   const rows = (last.match(/n\\n(\d+)\\n/) || [])[1] || "0";
+  if (/no numbers/i.test(q)) return r([use("final_answer", { answer: "The busiest city is Tbilisi.", value: "Tbilisi", answerable: true, evidence_sql: [] })]);
   if (/unanswerable/i.test(q)) return r([use("final_answer", { answer: "The tables don't contain that information.", value: "", answerable: false, evidence_sql: [] })]);
   const num = /ungrounded/i.test(q) ? "12345" : rows;
   return r([use("final_answer", { answer: `The table ${table} has ${num} rows.`, value: num, answerable: true, evidence_sql: [`SELECT count(*) AS n FROM ${table}`] })]);

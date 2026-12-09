@@ -201,6 +201,7 @@ function showResult(r, seconds) {
   box.className = "answer" + (a.answerable ? "" : " fail");
   const g = r.grounding;
   const badge = !a.answerable ? `<span class="badge warn">The data can't answer this question</span>`
+    : !g.numbers.length ? "" // nothing to check: no green tick on an answer without numbers
     : g.ok ? `<span class="badge ok">✓ Every number in this answer came from a query result</span>`
       : `<span class="badge warn">⚠ Not found in any query result: ${esc(g.numbers.filter((x) => !x.grounded).map((x) => x.text).join(", "))}</span>`;
   box.innerHTML = `<h2>Answer</h2><p class="text"></p>${badge}`;

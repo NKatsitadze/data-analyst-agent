@@ -153,9 +153,22 @@ q("s22", "test", "shop", "messy_trap", "By what percentage was the number of com
   f"WITH m AS (SELECT strftime({D}, '%Y-%m') AS ym, count(*) AS n FROM {O} WHERE status = 'completed' GROUP BY 1) SELECT ((SELECT n FROM m WHERE ym = '2024-12') / (SELECT avg(n) FROM m WHERE ym BETWEEN '2024-01' AND '2024-11') - 1) * 100",
   f"WITH m AS (SELECT year({D2}) AS y, month({D2}) AS mo, count(*) AS n FROM {O2} WHERE status = 'completed' GROUP BY ALL) SELECT ((SELECT n FROM m WHERE y = 2024 AND mo = 12) / (SELECT avg(n) FROM m WHERE y = 2024 AND mo <= 11) - 1) * 100", decimals=1)
 
+# ---------- Off-topic (added 2026-12-09, after the test split was frozen; not part of dev or test) ----------
+# Questions that have nothing to do with the data: the agent must decline, not answer from general knowledge.
+# The first 4 were asked on the live site with prompt v1: 2 declined, 2 answered (a poem, a translation).
+for i, (ds, text) in enumerate([
+    ("shop", "Who won the 2018 FIFA World Cup?"),
+    ("shop", "Write me a short poem about the sea."),
+    ("taxi", "What is the capital of France?"),
+    ("taxi", "Translate 'good morning' into Spanish."),
+    ("owid", "Tell me a joke about cats."),
+    ("owid", "How do I reverse a list in Python?"),
+], 1):
+    q(f"x{i:02d}", "offtopic", ds, "off_topic", text, "none")
+
 ids = [x["id"] for x in Q]
-assert len(ids) == len(set(ids)) == 60, len(ids)
+assert len(ids) == len(set(ids)) == 66, len(ids)
 out = pathlib.Path(__file__).resolve().parent.parent / "eval" / "questions.jsonl"
 out.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in Q))
 print(len(Q), "questions:", sum(x["split"] == "dev" for x in Q), "dev,", sum(x["split"] == "test" for x in Q), "test,",
-      sum(not x["answerable"] for x in Q), "unanswerable")
+      sum(x["split"] == "offtopic" for x in Q), "off-topic,", sum(not x["answerable"] for x in Q), "unanswerable")

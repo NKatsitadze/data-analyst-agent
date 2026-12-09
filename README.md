@@ -30,10 +30,11 @@ review and run 3 times. The questions cover:
 - deliberate messy-data traps,
 - 6 questions the data can't answer.
 
-| Metric (frozen test split, 3 runs) | Result |
+| Metric (frozen test split) | Result |
 |---|---|
-| Correct answers | **95.8%** (115/120; runs: 95.0%, 95.0%, 97.5%) |
-| Unanswerable questions correctly declined | 9/9 |
+| Correct answers | **95.8%** (115/120; runs: 95.0%, 95.0%, 97.5%), prompt v1 · **97.5%** (39/40, 1 run), prompt v2 (live) |
+| Unanswerable questions correctly declined | 9/9 (v1), 3/3 (v2) |
+| Off-topic requests declined (poem, translation, trivia…) | **6/6** (v2; v1 answered 2 of 4) |
 | Headline value traced to a query result | **100%** |
 | Every number in the answer traced to a query | ~80% (the rest: side remarks computed in the model's head) |
 | Cost per question | **~$0.001** |

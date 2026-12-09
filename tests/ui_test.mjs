@@ -49,6 +49,8 @@ try {
 
   await ask("ungrounded please");
   check("ungrounded number gets a warning", /Not found in any query result: 12345/.test(await text("#answer")));
+  await ask("an answer with no numbers");
+  check("no green tick on an answer without numbers", !/Every number in this answer/.test(await text("#answer")) && /Tbilisi/.test(await text("#answer")));
   await ask("this is unanswerable");
   check("unanswerable answer is marked", /can't answer this question/.test(await text("#answer")) && (await page.$eval("#answer", (e) => e.className)).includes("fail"));
   await ask("loop forever");
