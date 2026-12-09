@@ -18,6 +18,19 @@ Raw numbers: `eval/bigfile_results.json`.
 | 6 months | 20.3M | 310 MB | **out of memory** (3.1 GB DuckDB-wasm limit) | loads in 0.5 s | 1.4 s |
 | 12 months | 41.2M | 630 MB | — | loads in 0.5 s | 2.5 s |
 
+## Live check with the real model (2026-12-09)
+
+On the live site, with the 12-month file (41,169,720 rows, 630 MB) and the question "How did the number of trips
+change month by month in 2024?":
+- **Load:** 2.0 s.
+- **Answer:** 37 s, 5 model calls, **$0.0017**. A line chart was drawn, and every number was traced to a query
+  result.
+- **The numbers:** all 12 monthly counts match an independent recount in Node exactly. The agent also dropped stray
+  rows dated outside 2024 (2002–2009, 2023, 2025–2026) and checked for duplicates.
+- **One wrong sentence:** the summary says trips "ended near the start-of-year level", but December (3.67M) is 24%
+  above January (2.96M). The grounding check verifies numbers, not the words around them. A wrong comparison built
+  from correct numbers passes it.
+
 ## What changed
 
 At first, every file was loaded into an in-memory table. A 310 MB Parquet file expands past the browser's ~3 GB
