@@ -3,7 +3,7 @@
 Ask a question about a spreadsheet in plain language. An AI agent works out the answer by writing and running SQL
 itself, fixing its own errors, and showing every query as evidence.
 
-**Live demo:** _coming soon_
+**Live demo:** https://data-analyst-agent-web.vercel.app
 
 ## What it does
 
