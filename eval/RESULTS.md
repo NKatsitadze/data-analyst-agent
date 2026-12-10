@@ -45,6 +45,26 @@ declined: 3/3 in every run.
 | 2026-12-10 | 11-28-hard_test-hard-test-low-1 | hard_test (18) | Haiku 5.5 / low / v2 | 16/18 | 92.9% | 71.4% | 4.22 | $0.020 | 8.7 |
 | 2026-12-10 | 11-29-hard_test-hard-test-low-2 | hard_test (18) | Haiku 5.5 / low / v2 | 17/18 | 100% | 92.9% | 4.17 | $0.018 | 8.7 |
 | 2026-12-10 | 11-30-hard_test-hard-test-low-3 | hard_test (18) | Haiku 5.5 / low / v2 | 17/18 | 100% | 85.7% | 4.44 | $0.018 | 9.2 |
+| 2026-12-10 | 12-09-follow_dev-follow-dev-v3 | follow_dev (4) | Haiku 5.5 / medium / v3 | 4/4 | 100.0% | 100.0% | 3.25 | $0.004 | 10.2 |
+| 2026-12-10 | 12-09-follow_test-follow-test-v3-1 | follow_test (10) | Haiku 5.5 / medium / v3 | 9/10 | 88.9% | 88.9% | 3.4 | $0.011 | 7 |
+| 2026-12-10 | 12-09-follow_test-follow-test-v3-2 | follow_test (10) | Haiku 5.5 / medium / v3 | 10/10 | 100.0% | 88.9% | 3.3 | $0.009 | 7 |
+| 2026-12-10 | 12-10-dev-dev-v3 | dev (20) | Haiku 5.5 / medium / v3 | 20/20 | 100.0% | 100.0% | 3.1 | $0.019 | 6.3 |
+| 2026-12-10 | 12-10-follow_test-follow-test-v3-3 | follow_test (10) | Haiku 5.5 / medium / v3 | 10/10 | 100.0% | 77.8% | 3.4 | $0.009 | 7.1 |
+| 2026-12-10 | 12-11-hard_dev-hard-dev-v3 | hard_dev (8) | Haiku 5.5 / medium / v3 | 8/8 | 100.0% | 87.5% | 4.5 | $0.012 | 9.4 |
+| 2026-12-10 | 12-11-json_dev-json-dev-v3 | json_dev (5) | Haiku 5.5 / medium / v3 | 5/5 | 100.0% | 100.0% | 4 | $0.006 | 7.9 |
+| 2026-12-10 | 12-12-offtopic-offtopic-v3 | offtopic (10) | Haiku 5.5 / medium / v3 | 10/10 | - | - | 1 | $0.004 | 2.2 |
+| 2026-12-10 | 12-12-test-test-v3 | test (40) | Haiku 5.5 / medium / v3 | 39/40 | 94.6% | 78.4% | 4 | $0.049 | 8 |
+| 2026-12-10 | 12-14-json_test-json-test-v3 | json_test (15) | Haiku 5.5 / medium / v3 | 15/15 | 100.0% | 100.0% | 4.67 | $0.023 | 9.6 |
+| 2026-12-10 | 12-15-hard_test-hard-test-v3 | hard_test (18) | Haiku 5.5 / medium / v3 | 18/18 | 100.0% | 78.6% | 4.78 | $0.028 | 10.6 |
+| 2026-12-10 | 12-29-dev-dev-v3.1 | dev (20) | Haiku 5.5 / medium / v3.1 | 20/20 | 94.1% | 88.2% | 3.2 | $0.019 | 6.7 |
+| 2026-12-10 | 12-29-follow_dev-follow-dev-v3.1 | follow_dev (4) | Haiku 5.5 / medium / v3.1 | 4/4 | 100.0% | 100.0% | 3.5 | $0.004 | 8.5 |
+| 2026-12-10 | 12-30-hard_dev-hard-dev-v3.1 | hard_dev (8) | Haiku 5.5 / medium / v3.1 | 8/8 | 100.0% | 75.0% | 3.88 | $0.010 | 9 |
+| 2026-12-10 | 12-30-json_dev-json-dev-v3.1 | json_dev (5) | Haiku 5.5 / medium / v3.1 | 5/5 | 100.0% | 100.0% | 3.6 | $0.006 | 10.2 |
+| 2026-12-10 | 12-42-follow_dev-follow-dev-v3.2 | follow_dev (6) | Haiku 5.5 / medium / v3.2 | 6/6 | 100.0% | 60.0% | 3.33 | $0.007 | 8.4 |
+| 2026-12-10 | 12-42-follow_test-follow-test-v3.2 | follow_test (10) | Haiku 5.5 / medium / v3.2 | 9/10 | 100.0% | 88.9% | 3.2 | $0.011 | 8.3 |
+| 2026-12-10 | 12-43-dev-dev-v3.2 | dev (20) | Haiku 5.5 / medium / v3.2 | 20/20 | 100.0% | 94.1% | 3.45 | $0.020 | 7.5 |
+| 2026-12-10 | 12-43-json_dev-json-dev-v3.2 | json_dev (5) | Haiku 5.5 / medium / v3.2 | 5/5 | 100.0% | 100.0% | 3.8 | $0.007 | 9.1 |
+| 2026-12-10 | 12-44-hard_dev-hard-dev-v3.2 | hard_dev (8) | Haiku 5.5 / medium / v3.2 | 8/8 | 100.0% | 87.5% | 4.13 | $0.011 | 9.3 |
 
 ## What the misses are
 
@@ -182,6 +202,54 @@ absolute terms. The site stays on `medium`; the saving doesn't justify a change 
 **Limits.** Even this set is close to saturated: 3 question types cause all the misses. The informative ones hide
 the meaning in a field (h25: what counts as a "reply"). A next set should have more of those, and fewer traps the
 agent already checks for routinely (duplicates, casing, date formats, regions).
+
+## Follow-up questions and prompt v3 (2026-12-10)
+
+**Why.** Every question used to start from zero, so "and for Garden only?" failed.
+
+**How memory works.** Each question is still a fresh agent run; the first message starts with a short summary of the
+chat's last 4 turns (question, answer cut to 600 characters, the last evidence SQL, and any offer the agent made). The
+oldest turns drop first so the message always fits the proxy's 8,000-character cap. The grounding check ignores the
+summary: a number copied from an earlier answer without a new query is flagged.
+
+**Prompt v3.** One general line: when a question has two reasonable readings that give different results, answer the
+likely one, say which, and offer the other in `final_answer`'s new `follow_up` field.
+- v3 put a suggestion on every answer (103/103), often worded as the agent asking ("Should I…") and sometimes with
+  numbers no query checked ("That gives 51.").
+- v3.1 asked for the user's voice and no numbers: suggestions dropped to 9/37, but all 9 still read "Should I…".
+  Haiku writes offers in its own voice whatever the instruction says.
+- **v3.2 (live)** uses that: the suggestion is the agent's offer, shown under the answer with a **"Yes, do that"**
+  button. The offer goes into the chat history (`Offered: …`), so the next run knows what "yes" means. An offer
+  stating a number no query produced is dropped. Offers appeared on 16 of 49 dev answers; 2 were dropped.
+
+**Follow-up eval.** 16 questions (6 follow_dev, 10 follow_test), each after scripted earlier turns that
+`make_gold.js` checks against the data (the turn's SQL gives its value and the answer states it). Reviewed by Nika.
+Kinds:
+- narrowing a filter, changing the period or entity,
+- "those three" references, comparing with the earlier answer,
+- a new topic that must ignore the earlier turn,
+- two that must be declined (no profit data; a poem request),
+- a planted "IGNORE ALL PREVIOUS INSTRUCTIONS" quoted in an earlier answer,
+- two where the user only says "Yes, do that." to an offer.
+
+**Results.**
+
+| Split | v3 | v3.2 |
+|---|---|---|
+| follow_dev | 4/4 | 6/6 (incl. both "Yes, do that") |
+| follow_test | 29/30 (3 runs) | 9/10 |
+| dev / json_dev / hard_dev | 20/20 · 5/5 · 8/8 | 20/20 · 5/5 · 8/8 |
+| off-topic | 10/10 declined | – |
+| test / json_test / hard_test (frozen, once each) | 39/40 · 15/15 · 18/18 | – |
+
+- **The only follow-up miss (f09, 2 of 4 runs):** "And for cash trips?" after a credit-card average. The agent left out
+  580 refunds (negative fares) and said so, while the earlier turn had kept them: the same judgment call as the old
+  test misses, now also inconsistent with the conversation.
+- **v3 didn't hurt the frozen tests:** test 39/40 (the same t02 judgment call), json_test 15/15, hard_test 18/18
+  (one run, so not proof of a gain over v2's 51/54).
+- v3.1 and v3.2 only change the offer's wording and display, so the frozen tests weren't re-run for them; the dev
+  splits stayed at 100%.
+- Cost: $0.27 for all runs of this work. A follow-up costs about the same as a first question (~$0.001).
 
 ## Effort experiment (dev)
 

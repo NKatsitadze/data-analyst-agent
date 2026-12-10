@@ -80,16 +80,17 @@ async function worker() {
     const q = pending[next++];
     const { db, tables } = await dbFor(q.dataset);
     const t0 = Date.now();
-    const r = await runAgent({ question: q.question, tables, db, callModel });
+    const r = await runAgent({ question: q.question, tables, db, callModel, history: q.context || [] });
     const s = r.status === "answered" ? score(q, gold[q.id], r.answer) : { correct: false, reason: r.status };
     const row = {
       id: q.id, dataset: q.dataset, kind: q.kind, status: r.status, correct: s.correct, reason: s.reason || "",
       value: r.answer?.value ?? null, answerable: r.answer?.answerable ?? null, answer: r.answer?.answer ?? null,
+      follow_up: r.answer?.follow_up ?? null, follow_up_dropped: r.followUpDropped ?? null,
       grounded: r.grounding ? r.grounding.ok : null, value_grounded: r.grounding ? r.grounding.valueOk : null, ungrounded: r.grounding?.numbers.filter((n) => !n.grounded).map((n) => n.text) ?? [],
       steps: r.steps, tool_calls: r.log.length, tool_errors: r.log.filter((l) => l.isError).length,
       usage: r.usage, cost: r.cost, seconds: Math.round((Date.now() - t0) / 100) / 10, error: r.error,
     };
-    fs.writeFileSync(path.join(dir, "traces", `${q.id}.json`), JSON.stringify({ question: q.question, gold: gold[q.id] ?? null, result: row, messages: r.messages, log: r.log.map(({ artifact, ...l }) => l) }, null, 1));
+    fs.writeFileSync(path.join(dir, "traces", `${q.id}.json`), JSON.stringify({ question: q.question, context: q.context, head: r.head, gold: gold[q.id] ?? null, result: row, messages: r.messages, log: r.log.map(({ artifact, ...l }) => l) }, null, 1));
     fs.appendFileSync(resultsFile, JSON.stringify(row) + "\n");
     finished++;
     console.log(`${String(finished).padStart(3)}/${pending.length} ${q.id} ${row.correct ? "✓" : "✗"} ${row.status} steps ${row.steps} $${row.cost.toFixed(4)} ${row.reason}`);

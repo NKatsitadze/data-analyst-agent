@@ -1,0 +1,15 @@
+{
+ "split": "json_dev",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3",
+ "label": "json-dev-v3",
+ "questions": [
+  "j01",
+  "j02",
+  "j03",
+  "j04",
+  "j05"
+ ]
+}

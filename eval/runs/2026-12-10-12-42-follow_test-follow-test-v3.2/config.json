@@ -1,0 +1,20 @@
+{
+ "split": "follow_test",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "follow-test-v3.2",
+ "questions": [
+  "f05",
+  "f06",
+  "f07",
+  "f08",
+  "f09",
+  "f10",
+  "f11",
+  "f12",
+  "f13",
+  "f14"
+ ]
+}

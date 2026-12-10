@@ -27,7 +27,9 @@ column names, a few sample rows and size-capped query results reach the model. P
   https://claude.ai/artifact/6hSsxqMAJJDXz9eJP21p2p) and runs only for the final measurement. The same holds for
   json_dev / json_test (nested-JSON questions; review page: https://claude.ai/artifact/ETT8wdSACTGx3NEsPD6QLT)
   and hard_dev / hard_test (harder questions with unnamed traps; review page:
-  https://claude.ai/artifact/JQsRS71sr3HQk4WDbwwNUS).
+  https://claude.ai/artifact/JQsRS71sr3HQk4WDbwwNUS)
+  and follow_dev / follow_test (follow-ups after scripted earlier turns; review page:
+  https://claude.ai/artifact/P6rCVzQtmr5zy1vzygiWQt).
 - Prompt and tool changes must be general: never name a dataset, column or eval question in the prompt.
 - Keep message history append-only: send assistant turns back exactly as received (thinking blocks included),
   cap tool results when they're created, and add reminders as new blocks.

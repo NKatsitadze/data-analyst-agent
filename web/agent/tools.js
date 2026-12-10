@@ -32,6 +32,7 @@ export const TOOLS = [
       value: { type: "string", description: "Only the answer value, for automatic checking: a number without units, currency signs or thousands separators (for example 1234.5); or a name; or a date as YYYY-MM-DD; or a comma-separated list in the order asked. An empty string if answerable is false." },
       answerable: { type: "boolean", description: "false if the tables don't contain what the question needs." },
       evidence_sql: { type: "array", items: { type: "string" }, description: "The SQL queries whose results the answer comes from." },
+      follow_up: { type: "string", description: "Usually an empty string. Fill it only when the question could also be read another way that changes the result, or when there is one obvious next step. Then write one short question offering it to the user, which they can accept with \"yes\" (for example \"Should I include refunded orders too?\" or \"Should I split this by month?\"). Under 200 characters. Don't state results in it; any number in it must come from your query results." },
     }),
 ];
 export const TOOL_NAMES = TOOLS.map((t) => t.name);

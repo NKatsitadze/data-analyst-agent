@@ -1,0 +1,33 @@
+{
+ "run": "2026-12-10-12-12-test-test-v3",
+ "split": "test",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3",
+ "label": "test-v3",
+ "questions": 40,
+ "scored": 40,
+ "failures": 0,
+ "correct": 39,
+ "accuracy": "97.5%",
+ "by_dataset": "owid 12/12, taxi 12/13, shop 15/15",
+ "by_kind": "time_comparison 6/6, aggregation 9/10, unanswerable 3/3, lookup 2/2, ranking 3/3, join 5/5, messy_trap 11/11",
+ "statuses": {
+  "answered": 40
+ },
+ "avg_steps": 4,
+ "avg_tool_errors": 0.25,
+ "grounded": "78.4%",
+ "value_grounded": "94.6%",
+ "usage": {
+  "input_tokens": 402,
+  "output_tokens": 50770,
+  "cache_read_input_tokens": 344517,
+  "cache_creation_input_tokens": 157811
+ },
+ "cache_read_share": "68.5%",
+ "cost_total": 0.0486,
+ "cost_per_question": 0.00121,
+ "avg_seconds": 8
+}

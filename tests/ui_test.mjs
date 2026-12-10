@@ -20,6 +20,14 @@ await page.evaluateOnNewDocument(() => document.addEventListener("securitypolicy
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
 page.on("response", (r) => { if (r.status() >= 400 && !/favicon\.ico$/.test(r.url()) && !/\/api\/step$/.test(r.url())) errors.push(`${r.status()} ${r.url()}`); });
+// The first message of every question the page sends, to check what earlier turns a follow-up carries.
+const firstMessages = [];
+page.on("request", (req) => {
+  if (req.method() !== "POST" || !req.url().endsWith("/api/step")) return;
+  try { const m = JSON.parse(req.postData()).messages; if (m.length === 1) firstMessages.push(m[0].content); } catch {}
+});
+const lastFirst = () => firstMessages.at(-1) || "";
+const HEADER = "Earlier in this conversation";
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : "  " + detail}`); if (!ok) failed++; };
 // textContent, not innerText: collapsed steps and the closed phone drawer still count.
@@ -53,6 +61,7 @@ try {
   check("example questions shown", (await page.$$("#examples button")).length === 3);
 
   await ask("How many rows are there?");
+  check("the first question of a chat carries no earlier turns", !lastFirst().includes(HEADER), lastFirst().slice(0, 200));
   const ans = await text(`${LAST} .result`);
   check("answer shown with grounded badge", /has 5550 rows/.test(ans) && /Every number came from a query result/.test(ans), ans);
   const work = await text(`${LAST} .work`);
@@ -63,6 +72,9 @@ try {
   check("evidence SQL is highlighted", (await page.$$(`${LAST} .sqlbox pre.sql .k`)).length > 0);
 
   await ask("ungrounded please");
+  const f2 = lastFirst();
+  check("follow-up: the 2nd question carries the 1st question, answer and SQL",
+    f2.startsWith(HEADER) && f2.includes("Q: How many rows are there?\nA: The table shop_orders has 5550 rows.\nSQL: SELECT count(*) AS n FROM shop_orders") && f2.includes("New question: ungrounded please"), f2.slice(0, 500));
   check("ungrounded number gets a warning", /Not found in any query result: 12345/.test(await text(`${LAST} .result`)));
   check("a 2nd question is added below the 1st", (await page.$$(".turn")).length === 2);
   await ask("an answer with no numbers");
@@ -72,6 +84,9 @@ try {
   await ask("loop forever");
   check("step limit message", /used all 8 steps/.test(await text(`${LAST} .result`)), await text(`${LAST} .result`));
   await ask("please refuse");
+  const f6 = lastFirst();
+  check("follow-up: a failed turn is kept as (no answer), and only the last 4 turns are sent",
+    f6.includes("Q: loop forever\nA: (no answer)") && !f6.includes("How many rows are there?") && (f6.match(/\nQ: /g) || []).length === 4, f6.slice(0, 600));
   check("refusal message", /declined/.test(await text(`${LAST} .result`)));
   await ask("sandbox test");
   const sb = await text(`${LAST} .work`);
@@ -87,6 +102,7 @@ try {
   await waitReady("visits");
   check("own CSV loads as a table", /visits\s*2 rows/.test(await text("#tables")), await text("#tables"));
   await ask("Describe it");
+  check("New chat forgets earlier turns", !lastFirst().includes(HEADER), lastFirst().slice(0, 200));
   await input.uploadFile(path.join(ROOT, "tests/fixtures/sales.xlsx"));
   check("asking is off while files load", await page.$eval("#go", (e) => e.disabled));
   await waitReady("sales_sales");
@@ -94,6 +110,7 @@ try {
   check("Excel: one table per sheet", /sales_sales\s*2 rows/.test(xt) && /sales_notes\s*1 row(?!s)/.test(xt), xt.slice(0, 200));
   check("switching data adds a divider to the thread", /Switched to sales\.xlsx/.test(await text("#thread")));
   await ask("Describe it");
+  check("loading other data forgets earlier turns", !lastFirst().includes(HEADER) && /Follow-ups start fresh/.test(await text("#thread")), lastFirst().slice(0, 200));
   const desc = await text(`${LAST} .step pre`);
   check("Excel dates arrive as dates", /sold_on DATE/.test(desc), desc.slice(0, 200));
 
@@ -110,6 +127,16 @@ try {
   const st = await text("#tables");
   check("helpdesk sample: JSON export and JSON lines load as 2 tables", /support_tickets\s*3,124 rows/.test(st) && /support_agents\s*12 rows/.test(st), st.slice(0, 200));
   check("helpdesk sample: its example questions are shown", (await page.$$("#examples button")).length === 3 && /first response/.test(await text("#examples")));
+  await ask("suggest a follow-up");
+  const turnsBefore = (await page.$$(".turn")).length;
+  const yes = await page.$(`${LAST} .offer .yes`);
+  check("the agent's offer is shown with a Yes button", !!yes && /Should I split that by status\?/.test(await text(`${LAST} .offer`)));
+  if (yes) await yes.click();
+  await page.waitForFunction((n) => document.querySelectorAll(".turn").length > n && document.getElementById("stop").hidden && document.querySelector(".turn:last-of-type .result")?.childElementCount > 0, { timeout: 60_000 }, turnsBefore);
+  const fy = lastFirst();
+  check("Yes sends the reply, and the next run sees what was offered",
+    /Yes, do that\./.test(await text(`${LAST} .bubble`)) && fy.includes("Offered: Should I split that by status?") && fy.includes("New question: Yes, do that."), fy.slice(-400));
+  check("only the latest offer can be accepted", (await page.$$(".turn:not(:last-of-type) .offer .yes")).length === 0);
 
   await page.click("header [data-open-about]");
   check("About dialog opens", await page.$eval("#about", (e) => e.open));

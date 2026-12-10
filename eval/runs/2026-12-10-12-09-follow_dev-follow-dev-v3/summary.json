@@ -1,0 +1,33 @@
+{
+ "run": "2026-12-10-12-09-follow_dev-follow-dev-v3",
+ "split": "follow_dev",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3",
+ "label": "follow-dev-v3",
+ "questions": 4,
+ "scored": 4,
+ "failures": 0,
+ "correct": 4,
+ "accuracy": "100.0%",
+ "by_dataset": "taxi 1/1, support 1/1, owid 1/1, shop 1/1",
+ "by_kind": "change_entity 1/1, refer_back 1/1, off_topic 1/1, narrow_filter 1/1",
+ "statuses": {
+  "answered": 4
+ },
+ "avg_steps": 3.25,
+ "avg_tool_errors": 0,
+ "grounded": "100.0%",
+ "value_grounded": "100.0%",
+ "usage": {
+  "input_tokens": 34,
+  "output_tokens": 4155,
+  "cache_read_input_tokens": 28808,
+  "cache_creation_input_tokens": 15274
+ },
+ "cache_read_share": "65.3%",
+ "cost_total": 0.0043,
+ "cost_per_question": 0.00107,
+ "avg_seconds": 10.2
+}

@@ -89,6 +89,7 @@
   <div class="dialog-body">
     <p>A Claude Haiku model works through your question step by step with four tools: inspect a table, run a read-only SQL query, draw a chart, and give the final answer. It decides which to use and when, for up to 8 steps.</p>
     <p>Queries run in <b>DuckDB inside your browser</b>. Your file is never uploaded. Large Parquet files are read straight from your disk, which is how 41 million rows still answer in seconds.</p>
+    <p><b>Follow-ups work.</b> Each question also sees a short summary of your last four questions and answers in this chat, so you can ask "and for 2025?". It still recomputes every number. New chat or loading other data starts fresh, and nothing is saved.</p>
     <h3>Safety</h3>
     <ul>
       <li>Only one read-only <code>SELECT</code> per query, checked by DuckDB's own parser.</li>

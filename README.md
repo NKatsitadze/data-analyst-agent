@@ -22,6 +22,10 @@ You load a CSV, Excel, JSON or Parquet file, or pick one of four sample datasets
 It decides which tool to call and when, for up to 8 steps. The page shows each step live. A check in code then
 marks any number in the answer that doesn't appear in a query result.
 
+**Follow-ups work.** Each question also sees a short summary of the chat's last four turns, so "and for 2025?" or
+"which of those three…?" make sense; numbers are still recomputed. When a question has two reasonable readings, the
+agent answers one and offers the other, with a **"Yes, do that"** button. New chat or loading other data starts fresh.
+
 ## Results
 
 The eval has 60 questions over three datasets, split 20 dev / 40 test. The test split was frozen after a human
@@ -40,6 +44,7 @@ review and run 3 times. The questions cover:
 | Cost per question | **~$0.001** |
 | Time per question | ~8 s, ~4 model calls |
 | Nested JSON (separate set: 20 questions on an invented helpdesk export, 15 frozen test) | **45/45** over 3 runs, plus 5/5 dev (prompt v2) |
+| Follow-up questions (16, after scripted earlier turns; 10 frozen test) | **29/30** over 3 runs (prompt v3), 9/10 with the live v3.2; dev 6/6 |
 | Hard set (26 questions, unnamed traps and SQL pitfalls, 18 frozen test) | **94.4%** at medium effort, 92.6% at low (3 runs each); every miss a real error |
 | Biggest file tested in the browser | **41M rows / 630 MB Parquet** (a year of NYC taxi trips): loads in 0.5 s, full scan in 2.5 s |
 
@@ -101,6 +106,9 @@ Details, every run, and what was fixed along the way: [eval/RESULTS.md](eval/RES
     cost is the API account's spend cap.
   - DuckDB itself (a 36 MB engine) loads from jsDelivr without an integrity hash, so that CDN is trusted.
   - The grounding check verifies numbers, not the sentences around them.
+  - The chat summary sent with a follow-up is written by the page, so a script could put up to ~8,000 characters of
+    its own text in one request instead of ~1,500. The off-topic rule, the per-visitor limit and the spend cap still
+    apply.
 
 ## How it's built
 

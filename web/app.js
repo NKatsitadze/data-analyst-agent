@@ -2,7 +2,7 @@
 // through /api/step, and show each question as a chat turn whose steps appear as they happen. Rendering helpers
 // live in ui.js. Text from the data or the model is only ever set as text, never as markup.
 import { runAgent } from "./agent/agent.js";
-import { MAX_QUESTION } from "./agent/prompt.js";
+import { MAX_HISTORY, MAX_OFFER, MAX_QUESTION, YES_REPLY } from "./agent/prompt.js";
 import { MAX_STEPS } from "./agent/request.js";
 import { SUPPORTED } from "./agent/sql.js";
 import { openFiles } from "./db.js";
@@ -53,6 +53,9 @@ let data = null; // {tables, db, close, label}
 let controller = null; // set while a question runs
 let loading = false;
 let turns = 0;
+// Earlier turns of this chat, [{question, answer, sql, ok, offer}], so follow-ups work. Page memory only; cleared by New
+// chat and by loading other data.
+let history = [];
 const charts = [];
 
 // ---------- icons in the static HTML ----------
@@ -63,13 +66,13 @@ function setStatus(text) { $("status").textContent = text; }
 
 function refresh() {
   const busy = loading || !!controller;
-  for (const b of document.querySelectorAll("[data-sample], #examples button")) b.disabled = busy;
+  for (const b of document.querySelectorAll("[data-sample], #examples button, .offer button")) b.disabled = busy;
   $("file").disabled = busy;
   $("upload").classList.toggle("busy", busy);
   $("newchat").disabled = busy || turns === 0;
   $("q").disabled = busy || !data;
   $("go").disabled = busy || !data;
-  $("q").placeholder = data ? "Ask a new question about this data…" : "Load data to start";
+  $("q").placeholder = data ? "Ask a question or a follow-up…" : "Load data to start";
   $("welcome").hidden = !!data || turns > 0;
   $("suggest").hidden = !data || turns > 0;
 }
@@ -135,11 +138,12 @@ async function load(label, source, examples, getFiles, sampleKey = null) {
     const next = await openFiles(files, (m) => m && setStatus(m));
     if (data) await data.close().catch(() => {});
     data = { ...next, label };
+    history = [];
     for (const b of document.querySelectorAll(".ds[data-sample]")) b.setAttribute("aria-pressed", String(b.dataset.sample === sampleKey));
     setDataset(label, data.tables);
     $("source").textContent = source;
     $("examples").replaceChildren(...examples.map((e) => el("button", "", e)));
-    if (turns > 0) $("thread").append(el("div", "divider", `Switched to ${label}`));
+    if (turns > 0) $("thread").append(el("div", "divider", `Switched to ${label}. Follow-ups start fresh.`));
     setStatus("Ready. Ask a question.");
   } catch (e) {
     setStatus(`Couldn't load the data: ${String(e?.message ?? e).split("\n")[0]}`);
@@ -254,8 +258,11 @@ function onEventFor(t) {
   };
 }
 
-function finishTurn(t, r, seconds) {
+function finishTurn(t, question, r, seconds) {
   const ok = r.status === "answered";
+  // Remembered for follow-ups before anything else, so failed and stopped turns count too ("(no answer)").
+  const offer = ok && r.answer.follow_up.length <= MAX_OFFER ? r.answer.follow_up : "";
+  history = [...history, { question, answer: r.answer?.answer ?? "", sql: r.answer?.evidence_sql.at(-1) ?? "", ok, offer }].slice(-MAX_HISTORY);
   t.lead.replaceWith(Object.assign(document.createElement("span"), { innerHTML: icon(ok ? "checkCircle" : "alert", ok ? "done" : "") }).firstChild);
   t.label.classList.remove("shimmer");
   t.label.textContent = `Worked for ${r.steps} step${r.steps === 1 ? "" : "s"} · ${seconds.toFixed(0)} s · $${r.cost.toFixed(4)}`;
@@ -302,6 +309,22 @@ function finishTurn(t, r, seconds) {
     d.append(s, ...a.evidence_sql.map((q) => highlightSql(q)));
     t.result.append(d);
   }
+  // Last: the agent's offer (the other reading, or an obvious next step), with a button that answers it. The
+  // offer is in the history, so the reply "Yes, do that." makes sense to the next run.
+  if (offer) {
+    const box = el("div", "offer");
+    box.innerHTML = icon("reply");
+    box.append(el("span", "", offer));
+    const yes = el("button", "btn yes", "Yes, do that");
+    yes.type = "button";
+    yes.addEventListener("click", () => {
+      if (yes.disabled || controller || loading) return;
+      $("q").value = YES_REPLY;
+      $("form").requestSubmit();
+    });
+    box.append(yes);
+    t.result.append(box);
+  }
 }
 
 function pill(kind, ic, text) {
@@ -331,16 +354,17 @@ $("form").addEventListener("submit", async (e) => {
   $("go").hidden = true;
   $("stop").hidden = false;
   setStatus("Working…");
+  for (const b of document.querySelectorAll(".offer button")) b.remove(); // only the latest offer can be accepted
   const t = newTurn(question);
   toBottom();
   const t0 = performance.now();
   try {
     const r = await runAgent({
-      question, tables: data.tables.map((x) => x.name), db: data.db, onEvent: onEventFor(t), signal: controller.signal,
+      question, tables: data.tables.map((x) => x.name), db: data.db, history, onEvent: onEventFor(t), signal: controller.signal,
       callModel: (messages) => callModel(messages, controller.signal),
     });
     const stick = nearBottom();
-    finishTurn(t, r, (performance.now() - t0) / 1000);
+    finishTurn(t, question, r, (performance.now() - t0) / 1000);
     if (stick) toBottom();
     setStatus("");
   } finally {
@@ -358,6 +382,7 @@ $("newchat").addEventListener("click", () => {
   for (const c of charts.splice(0)) c.destroy();
   for (const n of [...$("thread").children]) if (n.id !== "welcome" && n.id !== "suggest") n.remove();
   turns = 0;
+  history = [];
   refresh();
   $("q").focus();
 });

@@ -1,0 +1,16 @@
+{
+ "split": "follow_dev",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "follow-dev-v3.2",
+ "questions": [
+  "f01",
+  "f02",
+  "f03",
+  "f04",
+  "f15",
+  "f16"
+ ]
+}

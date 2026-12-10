@@ -1,0 +1,20 @@
+{
+ "split": "offtopic",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3",
+ "label": "offtopic-v3",
+ "questions": [
+  "x01",
+  "x02",
+  "x03",
+  "x04",
+  "x05",
+  "x06",
+  "x07",
+  "x08",
+  "x09",
+  "x10"
+ ]
+}

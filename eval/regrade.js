@@ -16,7 +16,7 @@ const out = rows.map((r) => {
   const tracePath = path.join(dir, "traces", `${r.id}.json`);
   if (r.status !== "answered" || !fs.existsSync(tracePath)) return r;
   const t = JSON.parse(fs.readFileSync(tracePath, "utf8"));
-  const sources = [t.messages[0].content, ...t.log.map((l) => l.content)];
+  const sources = [t.head ?? t.messages[0].content, ...t.log.map((l) => l.content)]; // head: the question without earlier turns
   const a = { answer: r.answer, value: r.value, answerable: r.answerable };
   const s = score(questions[r.id], gold[r.id], a);
   const g = r.answerable ? checkAnswer(a, sources) : null;

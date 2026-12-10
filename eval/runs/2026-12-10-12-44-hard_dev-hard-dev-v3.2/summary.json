@@ -1,0 +1,33 @@
+{
+ "run": "2026-12-10-12-44-hard_dev-hard-dev-v3.2",
+ "split": "hard_dev",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "hard-dev-v3.2",
+ "questions": 8,
+ "scored": 8,
+ "failures": 0,
+ "correct": 8,
+ "accuracy": "100.0%",
+ "by_dataset": "taxi 2/2, shop 2/2, owid 2/2, support 2/2",
+ "by_kind": "messy_trap 4/4, sql_pitfall 2/2, multi_step 2/2",
+ "statuses": {
+  "answered": 8
+ },
+ "avg_steps": 4.13,
+ "avg_tool_errors": 0.25,
+ "grounded": "87.5%",
+ "value_grounded": "100.0%",
+ "usage": {
+  "input_tokens": 82,
+  "output_tokens": 12087,
+  "cache_read_input_tokens": 78946,
+  "cache_creation_input_tokens": 36404
+ },
+ "cache_read_share": "68.4%",
+ "cost_total": 0.0114,
+ "cost_per_question": 0.00142,
+ "avg_seconds": 9.3
+}

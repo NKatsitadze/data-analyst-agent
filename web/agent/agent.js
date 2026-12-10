@@ -9,7 +9,7 @@
 import { firstMessage, REMIND_FINAL, REMIND_LAST_STEP } from "./prompt.js";
 import { addUsage, costOf, MAX_STEPS } from "./request.js";
 import { executeTool } from "./tools.js";
-import { checkAnswer } from "./verify.js";
+import { checkAnswer, checkGrounding } from "./verify.js";
 
 function finalAnswer(input = {}) {
   return {
@@ -17,20 +17,32 @@ function finalAnswer(input = {}) {
     value: String(input.value ?? ""),
     answerable: input.answerable !== false,
     evidence_sql: Array.isArray(input.evidence_sql) ? input.evidence_sql.map(String) : [],
+    follow_up: String(input.follow_up ?? "").trim(),
   };
 }
 
-export async function runAgent({ question, tables, db, callModel, maxSteps = MAX_STEPS, onEvent = () => {}, signal }) {
-  const messages = [{ role: "user", content: firstMessage(question, tables) }];
+// history: earlier turns of the chat, [{question, answer, sql, ok}] (see firstMessage in prompt.js). Each question
+// is still its own fresh run; the history only adds a short summary to the first message.
+export async function runAgent({ question, tables, db, callModel, history = [], maxSteps = MAX_STEPS, onEvent = () => {}, signal }) {
+  const messages = [{ role: "user", content: firstMessage(question, tables, history) }];
   const usage = {};
   const log = []; // every tool call and its result, for the page and the eval traces
-  const sources = [messages[0].content]; // everything the model saw, for the grounding check
+  // What the grounding check accepts numbers from: the question and this run's tool results. Not the earlier
+  // answers, so a number copied from them without a new query gets flagged.
+  const head = firstMessage(question, tables);
+  const sources = [head];
   let steps = 0;
   let reminded = false;
 
   const finish = (status, extra = {}) => {
-    const result = { status, steps, usage, cost: costOf(usage), messages, log, ...extra };
+    const result = { status, steps, usage, cost: costOf(usage), messages, log, head, ...extra };
     if (result.answer?.answerable) result.grounding = checkAnswer(result.answer, sources);
+    // The suggested follow-up is shown to the user too, so it may not state a number no query produced. If it
+    // does, it is dropped (kept in followUpDropped for the eval traces).
+    if (result.answer?.follow_up && !checkGrounding(result.answer.follow_up, sources).ok) {
+      result.followUpDropped = result.answer.follow_up;
+      result.answer.follow_up = "";
+    }
     onEvent({ type: "done", result });
     return result;
   };

@@ -1,0 +1,30 @@
+{
+ "split": "dev",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.1",
+ "label": "dev-v3.1",
+ "questions": [
+  "o01",
+  "o02",
+  "o04",
+  "o06",
+  "o11",
+  "o14",
+  "t01",
+  "t04",
+  "t06",
+  "t09",
+  "t12",
+  "t15",
+  "t17",
+  "s01",
+  "s04",
+  "s06",
+  "s08",
+  "s10",
+  "s14",
+  "s19"
+ ]
+}

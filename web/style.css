@@ -119,6 +119,10 @@ code{font-family:var(--mono);font-size:.88em;background:var(--muted);padding:1px
 .examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .examples button{text-align:left;border:1px solid var(--border);background:var(--card);border-radius:var(--r);padding:12px 14px;font-size:14px;line-height:1.45}
 .examples button:hover:not(:disabled){border-color:var(--accent)}
+.offer{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r);background:var(--card);font-size:14px;line-height:1.4}
+.offer > .i{width:16px;height:16px;flex:none;color:var(--accent)}
+.offer > span{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.offer .yes{flex:none}
 
 .turn{margin-bottom:28px}
 .user{display:flex;justify-content:flex-end;margin-bottom:14px}

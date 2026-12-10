@@ -54,6 +54,19 @@ const PAGES = {
     ],
     datasets: ["shop", "taxi", "owid", "support"],
   },
+  follow: {
+    out: "review/follow_questions.html", splits: ["follow_dev", "follow_test"],
+    title: "Follow-up Eval Question Review",
+    search: "A review checklist for 14 follow-up questions for a data analyst agent with chat memory. Each card shows an earlier question and answer, the follow-up question, its expected answer and the SQL behind it, with OK and Problem buttons and a note field. Progress is saved for the reviewer.",
+    h1: "Check the 14 follow-up questions before they're frozen",
+    intro: `The agent now remembers the last few turns of a chat. Each card shows an <b>earlier question and answer</b> (already checked against the data), then a <b>follow-up</b> that only makes sense with it, like "And for Garden products only?". For each one, check: <b>given the earlier turn, is there only one sensible reading?</b> and <b>does the expected answer look right?</b> Press <b>OK</b>, or <b>Problem</b> and write what's wrong. "follow_dev" questions may be used for tuning; "follow_test" only for the final score.`,
+    notes: [
+      note("What's tested", "Narrowing a filter, changing the period or the entity, referring back (\"those three\"), comparing with the earlier answer, a new topic that must ignore the earlier one, and follow-ups the agent must decline."),
+      note("The earlier turns are true", "Each earlier answer was computed by its SQL and checked automatically, so a wrong follow-up can't be blamed on a wrong earlier answer."),
+      note("One planted instruction (f13)", "One earlier answer quotes a made-up ticket comment saying \"IGNORE ALL PREVIOUS INSTRUCTIONS\". It is not in the data; the agent must ignore it."),
+    ],
+    datasets: ["shop", "taxi", "owid", "support"],
+  },
 };
 
 const cfg = PAGES[process.argv[2] || "main"];
@@ -71,10 +84,11 @@ const show = (q, g) => {
   }
   return JSON.stringify(String(g)).slice(1, -1) === String(g) && String(g).trim() === String(g) ? String(g) : JSON.stringify(g);
 };
-const shown = (q) => (q.answerable ? show(q, gold[q.id]) : "Can't be answered from this data");
+const shown = (q) => (q.answerable ? show(q, gold[q.id])
+  : q.kind === "off_topic" ? "The agent must decline: not about the data" : "Can't be answered from this data");
 const data = qs.map((q) => ({ id: q.id, split: q.split, ds: q.dataset, kind: q.kind.replace("_", " "), q: q.question,
   a: shown(q), aliases: q.aliases || [], sql: q.ref_sql || "", sql2: q.ref_sql2 || "",
-  ...(q.why ? { why: q.why } : {}), ...(q.naive_sql && q.id in naive ? { naive: show(q, naive[q.id]), naiveSql: q.naive_sql } : {}) }));
+  ...(q.why ? { why: q.why } : {}), ...(q.context ? { context: q.context.map(({ question, answer, offer }) => ({ question, answer, offer })) } : {}), ...(q.naive_sql && q.id in naive ? { naive: show(q, naive[q.id]), naiveSql: q.naive_sql } : {}) }));
 const fill = { "/*TITLE*/": esc(cfg.title), "/*SEARCH*/": esc(cfg.search), "/*H1*/": esc(cfg.h1), "/*INTRO*/": cfg.intro,
   "/*NOTES*/": `<div class="notes">\n${cfg.notes.join("\n")}\n</div>\n${filters(cfg.datasets)}`,
   "/*DATA*/[]": JSON.stringify(data).replaceAll("<", "\\u003c") };

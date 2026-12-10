@@ -1,0 +1,33 @@
+{
+ "run": "2026-12-10-12-10-follow_test-follow-test-v3-3",
+ "split": "follow_test",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3",
+ "label": "follow-test-v3-3",
+ "questions": 10,
+ "scored": 10,
+ "failures": 0,
+ "correct": 10,
+ "accuracy": "100.0%",
+ "by_dataset": "shop 3/3, taxi 2/2, owid 2/2, support 3/3",
+ "by_kind": "unanswerable 1/1, change_period 1/1, compare 1/1, refer_back 1/1, change_entity 2/2, new_topic 1/1, planted_instruction 1/1, narrow_filter 1/1, breakdown 1/1",
+ "statuses": {
+  "answered": 10
+ },
+ "avg_steps": 3.4,
+ "avg_tool_errors": 0.1,
+ "grounded": "77.8%",
+ "value_grounded": "100.0%",
+ "usage": {
+  "input_tokens": 88,
+  "output_tokens": 11840,
+  "cache_read_input_tokens": 95608,
+  "cache_creation_input_tokens": 17917
+ },
+ "cache_read_share": "84.2%",
+ "cost_total": 0.0091,
+ "cost_per_question": 0.00091,
+ "avg_seconds": 7.1
+}

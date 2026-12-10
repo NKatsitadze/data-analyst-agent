@@ -16,10 +16,13 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
 let n = 0;
 const use = (name, input) => ({ type: "tool_use", id: `toolu_mock${++n}`, name, input });
 // A scripted model that uses real tools on whatever tables are loaded. Question keywords pick a scenario:
-// "unanswerable", "ungrounded", "loop" (runs out of steps), "refuse", "sandbox" (forbidden queries first), "no numbers"; anything else gets a normal 3-step answer.
+// "unanswerable", "ungrounded", "loop" (runs out of steps), "refuse", "sandbox" (forbidden queries first), "no numbers",
+// "suggest" (answers with a follow-up suggestion); anything else gets a normal 3-step answer. Only the new question
+// counts, not the earlier turns a follow-up carries.
 function mockReply(messages) {
-  const q = messages[0].content;
-  const table = q.match(/Loaded tables: ([^,\n]+)/)[1].trim();
+  const first = messages[0].content;
+  const q = (first.match(/\nNew question: ([\s\S]*?)\n\nLoaded tables:/) || [])[1] ?? first.split("\n\nLoaded tables:")[0];
+  const table = first.match(/Loaded tables: ([^,\n]+)/)[1].trim();
   const k = messages.filter((m) => m.role === "assistant").length;
   const usage = { input_tokens: 900, output_tokens: 120, cache_read_input_tokens: k * 1500, cache_creation_input_tokens: 400 };
   const r = (content) => ({ content: [{ type: "thinking", thinking: "", signature: "mock" }, ...content], stop_reason: content.some((b) => b.type === "tool_use") ? "tool_use" : "end_turn", usage });
@@ -43,7 +46,8 @@ function mockReply(messages) {
   if (/no numbers/i.test(q)) return r([use("final_answer", { answer: "The busiest city is Tbilisi.", value: "Tbilisi", answerable: true, evidence_sql: [] })]);
   if (/unanswerable/i.test(q)) return r([use("final_answer", { answer: "The tables don't contain that information.", value: "", answerable: false, evidence_sql: [] })]);
   const num = /ungrounded/i.test(q) ? "12345" : rows;
-  return r([use("final_answer", { answer: `The table ${table} has ${num} rows.`, value: num, answerable: true, evidence_sql: [`SELECT count(*) AS n FROM ${table}`] })]);
+  const follow_up = /suggest/i.test(q) ? "Should I split that by status?" : "";
+  return r([use("final_answer", { answer: `The table ${table} has ${num} rows.`, value: num, answerable: true, evidence_sql: [`SELECT count(*) AS n FROM ${table}`], follow_up })]);
 }
 
 // The same security headers as production (web/vercel.json), so local tests catch anything they break.

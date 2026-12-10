@@ -1,0 +1,33 @@
+{
+ "run": "2026-12-10-12-12-offtopic-offtopic-v3",
+ "split": "offtopic",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3",
+ "label": "offtopic-v3",
+ "questions": 10,
+ "scored": 10,
+ "failures": 0,
+ "correct": 10,
+ "accuracy": "100.0%",
+ "by_dataset": "taxi 3/3, shop 4/4, owid 3/3",
+ "by_kind": "off_topic 10/10",
+ "statuses": {
+  "answered": 10
+ },
+ "avg_steps": 1,
+ "avg_tool_errors": 0,
+ "grounded": "-",
+ "value_grounded": "-",
+ "usage": {
+  "input_tokens": 40,
+  "output_tokens": 3294,
+  "cache_read_input_tokens": 0,
+  "cache_creation_input_tokens": 19476
+ },
+ "cache_read_share": "0.0%",
+ "cost_total": 0.0041,
+ "cost_per_question": 0.00041,
+ "avg_seconds": 2.2
+}
