@@ -40,6 +40,7 @@ pre{overflow-x:auto;background:var(--pan);padding:10px 12px;font-size:13px;white
 .act .pr[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 textarea{font:inherit;font-size:16px;width:100%;min-height:64px;padding:8px 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:4px}
 .status{font-size:13px;color:var(--mut);min-height:20px}
+.why{font-size:15px;margin:8px 0 0;max-width:none}
 @media(max-width:600px){.strip{grid-template-columns:repeat(15,minmax(0,1fr))}}
 </style></head><body>
 <div class="band">
@@ -70,7 +71,9 @@ list.innerHTML = Q.map((q) => `<div class="card" id="${q.id}" data-ds="${q.ds}">
 <div class="q">${esc(q.q)}</div>
 <div class="ans"><span>Expected answer</span><strong>${esc(q.a)}</strong></div>
 ${q.aliases.length ? `<div class="meta">Also accepted: ${esc(q.aliases.join(" · "))}</div>` : ""}
+${q.why ? `<p class="why"><b>Why it's hard:</b> ${esc(q.why)}</p>` : ""}
 ${q.sql ? `<details><summary>How the answer was computed${q.sql2 ? " (two independent ways, they agree)" : ""}</summary><pre>${esc(q.sql)}</pre>${q.sql2 ? `<pre>${esc(q.sql2)}</pre>` : ""}</details>` : ""}
+${q.naiveSql ? `<details><summary>The trap: a naive query gets ${esc(q.naive)}</summary><pre>${esc(q.naiveSql)}</pre></details>` : ""}
 <div class="act"><button class="ok" aria-pressed="false">OK</button><button class="pr" aria-pressed="false">Problem</button></div>
 <textarea placeholder="What's wrong? (optional for OK)" aria-label="Note for ${q.id}"></textarea>
 <div class="status" aria-live="polite"></div></div>`).join("");

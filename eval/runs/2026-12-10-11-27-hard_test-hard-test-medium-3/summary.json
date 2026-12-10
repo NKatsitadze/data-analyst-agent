@@ -1,0 +1,33 @@
+{
+ "run": "2026-12-10-11-27-hard_test-hard-test-medium-3",
+ "split": "hard_test",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v2",
+ "label": "hard-test-medium-3",
+ "questions": 18,
+ "scored": 18,
+ "failures": 0,
+ "correct": 16,
+ "accuracy": "88.9%",
+ "by_dataset": "shop 7/7, taxi 1/2, owid 4/4, support 4/5",
+ "by_kind": "multi_step 6/6, messy_trap 5/6, unanswerable 4/4, sql_pitfall 1/2",
+ "statuses": {
+  "answered": 18
+ },
+ "avg_steps": 4.56,
+ "avg_tool_errors": 0.39,
+ "grounded": "78.6%",
+ "value_grounded": "100.0%",
+ "usage": {
+  "input_tokens": 200,
+  "output_tokens": 31178,
+  "cache_read_input_tokens": 250374,
+  "cache_creation_input_tokens": 29039
+ },
+ "cache_read_share": "89.5%",
+ "cost_total": 0.0217,
+ "cost_per_question": 0.00121,
+ "avg_seconds": 10.3
+}

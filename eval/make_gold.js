@@ -10,6 +10,7 @@ import { score } from "./score.js";
 const questions = fs.readFileSync(path.join(ROOT, "eval/questions.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 const open = {};
 const gold = {};
+const naive = {}; // the naive (trap-falling) answer of each hard question, for the review page
 let problems = 0;
 
 async function answerOf(q, sql) {
@@ -36,7 +37,16 @@ for (const q of questions) {
       const s = score(q, gold[q.id], asAnswer(q, second));
       if (!s.correct) throw new Error(`second SQL disagrees: ${s.reason}`);
     }
-    console.log(q.id.padEnd(4), q.split.padEnd(5), JSON.stringify(gold[q.id]), q.ref_sql2 ? "(2 SQL agree)" : "");
+    // Hard questions also carry naive_sql: the query someone would write if they fell into the question's trap.
+    // It must run and score as wrong, or the question isn't actually hard.
+    let note = q.ref_sql2 ? "(2 SQL agree)" : "";
+    if (q.naive_sql) {
+      const n = await answerOf(q, q.naive_sql).catch((e) => { throw new Error(`naive SQL failed: ${e.message.split("\n")[0]}`); });
+      if (score(q, gold[q.id], asAnswer(q, n)).correct) throw new Error(`naive SQL also scores as correct: ${JSON.stringify(n)}`);
+      naive[q.id] = n;
+      note += ` naive wrong: ${JSON.stringify(n)}`;
+    }
+    console.log(q.id.padEnd(4), q.split.padEnd(5), JSON.stringify(gold[q.id]), note);
   } catch (e) {
     problems++;
     console.log(q.id.padEnd(4), "PROBLEM:", e.message.split("\n")[0]);
@@ -44,5 +54,6 @@ for (const q of questions) {
 }
 for (const o of Object.values(open)) o.close();
 fs.writeFileSync(path.join(ROOT, "eval/gold.json"), JSON.stringify(gold, null, 1) + "\n");
+if (Object.keys(naive).length) fs.writeFileSync(path.join(ROOT, "eval/naive.json"), JSON.stringify(naive, null, 1) + "\n");
 console.log(`\n${Object.keys(gold).length} gold answers, ${problems} problems`);
 process.exit(problems ? 1 : 0);

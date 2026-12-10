@@ -1,0 +1,18 @@
+{
+ "split": "hard_dev",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v2",
+ "label": "hard-dev",
+ "questions": [
+  "h01",
+  "h02",
+  "h10",
+  "h11",
+  "h14",
+  "h15",
+  "h20",
+  "h21"
+ ]
+}

@@ -38,6 +38,13 @@ declined: 3/3 in every run.
 | 2026-12-09 | 20-28-json_test-json-test-1 | json_test (15) | Haiku 5.5 / medium / v2 | 15/15 | 100% | 92.9% | 4.27 | $0.020 | 8.3 |
 | 2026-12-09 | 20-29-json_test-json-test-2 | json_test (15) | Haiku 5.5 / medium / v2 | 15/15 | 100% | 92.9% | 4.60 | $0.016 | 9.5 |
 | 2026-12-09 | 20-30-json_test-json-test-3 | json_test (15) | Haiku 5.5 / medium / v2 | 15/15 | 100% | 92.9% | 4.53 | $0.015 | 8.9 |
+| 2026-12-10 | 11-25-hard_dev-hard-dev | hard_dev (8) | Haiku 5.5 / medium / v2 | 8/8 | 100% | 75.0% | 4.13 | $0.011 | 8.9 |
+| 2026-12-10 | 11-25-hard_test-hard-test-medium-1 | hard_test (18) | Haiku 5.5 / medium / v2 | 17/18 | 100% | 71.4% | 4.83 | $0.027 | 10.3 |
+| 2026-12-10 | 11-26-hard_test-hard-test-medium-2 | hard_test (18) | Haiku 5.5 / medium / v2 | 18/18 | 100% | 92.9% | 4.61 | $0.021 | 10.1 |
+| 2026-12-10 | 11-27-hard_test-hard-test-medium-3 | hard_test (18) | Haiku 5.5 / medium / v2 | 16/18 | 100% | 78.6% | 4.56 | $0.022 | 10.3 |
+| 2026-12-10 | 11-28-hard_test-hard-test-low-1 | hard_test (18) | Haiku 5.5 / low / v2 | 16/18 | 92.9% | 71.4% | 4.22 | $0.020 | 8.7 |
+| 2026-12-10 | 11-29-hard_test-hard-test-low-2 | hard_test (18) | Haiku 5.5 / low / v2 | 17/18 | 100% | 92.9% | 4.17 | $0.018 | 8.7 |
+| 2026-12-10 | 11-30-hard_test-hard-test-low-3 | hard_test (18) | Haiku 5.5 / low / v2 | 17/18 | 100% | 85.7% | 4.44 | $0.018 | 9.2 |
 
 ## What the misses are
 
@@ -130,6 +137,51 @@ all 4 runs, ~$0.0012 per question; ~4.5 steps, ~9 s.
 **Limits.** This set is saturated: 45/45 can't tell a better setup from a worse one. The questions also name two
 of the traps ("count each ticket once", "internal notes don't count"), so they test correct handling of nested
 data when told, more than discovery. A harder JSON set would need unnamed traps and deeper nesting.
+
+## Hard set: unnamed traps, several steps, SQL pitfalls (2026-12-10, prompt v2)
+
+**Why.** The earlier sets are saturated (95.8% and 100%), so they can't show whether a change helps. The first
+question for a harder set: is `low` effort as good as `medium` (it was 14% cheaper and tied 20/20 on dev)?
+
+**Questions.** 26 over the same four datasets (8 hard_dev, 18 hard_test, 4 unanswerable), reviewed by Nika (26 OK)
+before any run. None of them warns about the data's mess. Kinds:
+- **Unnamed traps:** duplicates, two date formats, category spellings, trailing spaces, regions among countries,
+  internal notes among replies.
+- **Several steps:** quarters, cohorts, streaks, running totals.
+- **Classic SQL pitfalls:** `BETWEEN` on timestamps, `NOT IN` with a NULL, join fan-out, average of ratios.
+
+Every answerable question also has a `naive_sql`: the query someone falling into the trap would write.
+`make_gold.js` checks that it scores as wrong (22/22), and that two independent reference SQLs agree. Candidates
+were dropped when the trap didn't change the answer, when the answer was a near-tie, or when they had two sensible
+readings ("within 30 days": is day 30 in?). None was dropped for being easy.
+
+**Results (hard_test, 3 runs each):**
+
+| Effort | Run 1 | Run 2 | Run 3 | Total | Cost (3 runs) | Avg time |
+|---|---|---|---|---|---|---|
+| medium (live) | 17/18 | 18/18 | 16/18 | **51/54 = 94.4%** | $0.070 | ~10.2 s |
+| low | 16/18 | 17/18 | 17/18 | **50/54 = 92.6%** | $0.056 (−20%) | ~8.9 s |
+
+hard_dev: 8/8 at medium. All 4 unanswerable questions were declined in every run. All 7 runs cost $0.137 in total.
+
+**Every miss is a real agent error** (no scorer or question fixes):
+- **h25, 5 of 6 runs:** "What percentage of chat tickets got their first reply to the customer within 15 minutes?"
+  The agent saw the `public` flag in the schema but counted internal notes as replies (38.1% instead of 26.7%).
+  The same trap in h24 (email tickets) was handled in 6 of 6 runs, so this understanding is inconsistent rather
+  than missing. The one correct run said it outright: internal notes never reach the customer.
+- **h12, 1 run:** it assumed payment type 2 is credit card (in the TLC data dictionary, 1 is). The data contradicted
+  it (no tips at all on "card" trips) and it called that a data problem instead of rechecking. Fairness note: the
+  table has no lookup for payment codes, so this question leans on outside knowledge.
+- **h04, 1 run (low):** asked how many customers ordered in each of the four quarters, it gave the per-quarter
+  counts instead.
+
+**Effort: no measurable difference.** Low was one answer behind medium (50 vs 51 of 54): noise with 18 questions
+(one answer is 1.9 points over 54). Low was 20% cheaper and 13% faster, which is about $0.0002 per question in
+absolute terms. The site stays on `medium`; the saving doesn't justify a change the eval can't vouch for.
+
+**Limits.** Even this set is close to saturated: 3 question types cause all the misses. The informative ones hide
+the meaning in a field (h25: what counts as a "reply"). A next set should have more of those, and fewer traps the
+agent already checks for routinely (duplicates, casing, date formats, regions).
 
 ## Effort experiment (dev)
 

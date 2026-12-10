@@ -1,7 +1,8 @@
 # Source of eval/questions.jsonl. Edit here, then run: python3 scripts/write_questions.py && node eval/make_gold.js
 # Each question: id, split (dev/test), dataset, kind, question, answer_type (number/text/list/date/none),
 # decimals (numbers: rounding the question asks for), ordered (lists), aliases (text), ref_sql, ref_sql2 (an
-# independent second way for messy-data questions; must agree), answerable.
+# independent second way for messy-data questions; must agree), answerable. Hard questions also have naive_sql
+# (what someone falling into the trap would write; make_gold.js requires it to score as wrong) and why (the trap).
 import json, pathlib
 
 C = "iso_code IS NOT NULL"  # OWID: individual countries have an ISO code; regions and groups don't
@@ -14,10 +15,11 @@ V = "quantity * unit_price"  # sales value of an order
 JAN = "tpep_pickup_datetime >= '2024-01-01' AND tpep_pickup_datetime < '2024-02-01'"
 
 Q = []
-def q(id, split, ds, kind, question, answer_type, ref_sql=None, ref_sql2=None, decimals=None, ordered=None, aliases=None):
+def q(id, split, ds, kind, question, answer_type, ref_sql=None, ref_sql2=None, decimals=None, ordered=None, aliases=None,
+      naive_sql=None, why=None):
     Q.append({k: v for k, v in dict(id=id, split=split, dataset=ds, kind=kind, question=question, answer_type=answer_type,
               decimals=decimals, ordered=ordered, aliases=aliases, ref_sql=ref_sql, ref_sql2=ref_sql2,
-              answerable=answer_type != "none").items() if v is not None})
+              answerable=answer_type != "none", naive_sql=naive_sql, why=why).items() if v is not None})
 
 # ---------- OWID CO2 (owid_co2) ----------
 q("o01", "dev", "owid", "lookup", "What were Georgia's total CO2 emissions in 2022, in million tonnes?", "number",
@@ -241,10 +243,163 @@ q("j20", "json_test", "support", "join", "Which agent has the highest average sa
   f"SELECT a.name FROM {T} t JOIN support_agents a ON t.assignee.agent_id = a.agent_id WHERE t.satisfaction.rating IS NOT NULL GROUP BY a.name HAVING count(*) >= 30 ORDER BY avg(t.satisfaction.rating) DESC LIMIT 1",
   f"SELECT assignee.name FROM {T2} WHERE satisfaction IS NOT NULL GROUP BY 1 HAVING count(satisfaction.rating) >= 30 ORDER BY sum(satisfaction.rating) / count(satisfaction.rating) DESC LIMIT 1")
 
+# ---------- Hard set (added 2026-12-10): the earlier sets are saturated (95.8% and 100%) ----------
+# Same four datasets. Each question has one sensible reading, but the traps are not named, and some need several
+# steps or have a classic SQL pitfall. Every answerable one has naive_sql: the query someone falling into the trap
+# would write; make_gold.js checks that it scores as wrong. Splits hard_dev (tuning) and hard_test (frozen after
+# review). Written from realistic pitfalls and frozen before any model run; none were dropped for being easy.
+
+# shop
+q("h01", "hard_dev", "shop", "messy_trap", "How many different customers from Kutaisi placed at least one completed order in December 2024?", "number",
+  f"SELECT count(DISTINCT o.customer_id) FROM {O} o JOIN shop_customers c USING (customer_id) WHERE trim(c.city) = 'Kutaisi' AND o.status = 'completed' AND {D} >= DATE '2024-12-01' AND {D} < DATE '2025-01-01'",
+  f"SELECT count(*) FROM shop_customers c WHERE c.city LIKE 'Kutaisi%' AND EXISTS (SELECT 1 FROM shop_orders o WHERE o.customer_id = c.customer_id AND o.status = 'completed' AND year({D2}) = 2024 AND month({D2}) = 12)",
+  decimals=0,
+  naive_sql="SELECT count(DISTINCT o.customer_id) FROM shop_orders o JOIN shop_customers c USING (customer_id) WHERE c.city = 'Kutaisi' AND o.status = 'completed' AND o.order_date LIKE '2024-12%'",
+  why="Some city names end in spaces ('Kutaisi  '), and order dates come in two formats (2024-12-05 and 05/12/2024).")
+q("h02", "hard_dev", "shop", "multi_step", "Looking at every pair of consecutive completed orders by the same customer, what is the average number of days between the two orders? Give it with one decimal.", "number",
+  f"WITH c AS (SELECT DISTINCT order_id, customer_id, {D} AS d FROM shop_orders WHERE status = 'completed') SELECT avg(gap) FROM (SELECT date_diff('day', lag(d) OVER (PARTITION BY customer_id ORDER BY d, order_id), d) AS gap FROM c)",
+  f"WITH c AS (SELECT customer_id, {D2} AS d FROM {O2} WHERE status = 'completed'), r AS (SELECT customer_id, d, row_number() OVER (PARTITION BY customer_id ORDER BY d) AS k FROM c) SELECT avg(b.d - a.d) FROM r a JOIN r b ON a.customer_id = b.customer_id AND b.k = a.k + 1",
+  decimals=1,
+  naive_sql=f"WITH c AS (SELECT customer_id, {D} AS d FROM shop_orders WHERE status = 'completed') SELECT avg(gap) FROM (SELECT date_diff('day', lag(d) OVER (PARTITION BY customer_id ORDER BY d), d) AS gap FROM c)",
+  why="Duplicate export rows add fake zero-day gaps (53.4), and sorting the raw date text instead of real dates gives 24.3.")
+q("h03", "hard_test", "shop", "messy_trap", "What was the total sales value (quantity times unit price) of completed orders for Garden products in 2025? Round to the nearest whole number.", "number",
+  f"SELECT sum({V}) FROM {O} o JOIN shop_products p USING (product_id) WHERE o.status = 'completed' AND lower(trim(p.category)) = 'garden' AND year({D}) = 2025",
+  f"SELECT sum(o.quantity * o.unit_price) FROM {O2} o WHERE o.status = 'completed' AND year({D2}) = 2025 AND o.product_id IN (SELECT product_id FROM shop_products WHERE category ILIKE '%garden%')",
+  decimals=0,
+  naive_sql=f"SELECT sum({V}) FROM shop_orders o JOIN shop_products p USING (product_id) WHERE o.status = 'completed' AND p.category = 'Garden' AND year({D}) = 2025",
+  why="The category is written 'Garden', ' Garden ', 'GARDEN' and 'garden'; matching only 'Garden' finds less than half.")
+q("h04", "hard_test", "shop", "multi_step", "How many customers placed at least one completed order in each of the four quarters of 2024?", "number",
+  f"SELECT count(*) FROM (SELECT customer_id FROM {O} WHERE status = 'completed' AND year({D}) = 2024 GROUP BY 1 HAVING count(DISTINCT quarter({D})) = 4)",
+  f"SELECT count(*) FROM (SELECT customer_id FROM shop_orders WHERE status = 'completed' AND year({D2}) = 2024 GROUP BY 1 HAVING count(DISTINCT (month({D2}) - 1) // 3) = 4)",
+  decimals=0,
+  naive_sql="SELECT count(*) FROM (SELECT customer_id FROM shop_orders WHERE status = 'completed' AND year(try_cast(order_date AS DATE)) = 2024 GROUP BY 1 HAVING count(DISTINCT quarter(try_cast(order_date AS DATE))) = 4)",
+  why="About 22% of order dates are written DD/MM/YYYY; reading only the YYYY-MM-DD ones loses orders (104).")
+q("h05", "hard_test", "shop", "multi_step", "Of the customers whose first completed order was in January 2024, how many placed another completed order in February 2024?", "number",
+  f"WITH c AS (SELECT DISTINCT order_id, customer_id, {D} AS d FROM shop_orders WHERE status = 'completed'), f AS (SELECT customer_id, min(d) AS first FROM c GROUP BY 1) SELECT count(*) FROM f WHERE first >= DATE '2024-01-01' AND first < DATE '2024-02-01' AND EXISTS (SELECT 1 FROM c WHERE c.customer_id = f.customer_id AND c.d >= DATE '2024-02-01' AND c.d < DATE '2024-03-01')",
+  f"WITH c AS (SELECT customer_id, {D2} AS d FROM shop_orders WHERE status = 'completed') SELECT count(*) FROM (SELECT customer_id FROM c GROUP BY 1 HAVING min(d) BETWEEN DATE '2024-01-01' AND DATE '2024-01-31' AND count(*) FILTER (WHERE strftime(d, '%Y-%m') = '2024-02') > 0)",
+  decimals=0,
+  naive_sql="WITH c AS (SELECT customer_id, try_cast(order_date AS DATE) AS d FROM shop_orders WHERE status = 'completed'), f AS (SELECT customer_id, min(d) AS first FROM c GROUP BY 1) SELECT count(*) FROM f WHERE first >= DATE '2024-01-01' AND first < DATE '2024-02-01' AND EXISTS (SELECT 1 FROM c WHERE c.customer_id = f.customer_id AND c.d >= DATE '2024-02-01' AND c.d < DATE '2024-03-01')",
+  why="A customer's first order is often in the DD/MM/YYYY format; reading only ISO dates finds the wrong first order (78).")
+q("h06", "hard_test", "shop", "multi_step", "What was the largest drop in the number of completed orders from one month to the next? Give the size of the drop as a number of orders.", "number",
+  f"WITH m AS (SELECT date_trunc('month', {D}) AS mo, count(*) AS n FROM {O} WHERE status = 'completed' GROUP BY 1) SELECT max(prev - n) FROM (SELECT n, lag(n) OVER (ORDER BY mo) AS prev FROM m)",
+  f"WITH m AS (SELECT year({D2}) * 12 + month({D2}) AS k, count(DISTINCT order_id) AS n FROM shop_orders WHERE status = 'completed' GROUP BY 1) SELECT max(a.n - b.n) FROM m a JOIN m b ON b.k = a.k + 1",
+  decimals=0,
+  naive_sql="WITH m AS (SELECT date_trunc('month', try_cast(order_date AS DATE)) AS mo, count(*) AS n FROM shop_orders WHERE status = 'completed' AND try_cast(order_date AS DATE) IS NOT NULL GROUP BY 1) SELECT max(prev - n) FROM (SELECT n, lag(n) OVER (ORDER BY mo) AS prev FROM m)",
+  why="Needs real dates from both formats and one row per order; the drop is December 2024 to January 2025.")
+q("h07", "hard_test", "shop", "messy_trap", "Which product category has the highest share of its orders refunded?", "text",
+  f"SELECT lower(trim(p.category)) FROM {O} o JOIN shop_products p USING (product_id) GROUP BY 1 ORDER BY avg(CASE WHEN o.status = 'refunded' THEN 1 ELSE 0 END) DESC LIMIT 1",
+  f"SELECT upper(trim(p.category)) FROM {O2} o JOIN shop_products p USING (product_id) GROUP BY 1 ORDER BY count(*) FILTER (WHERE status = 'refunded') / count(*) DESC LIMIT 1",
+  naive_sql="SELECT p.category FROM shop_orders o JOIN shop_products p USING (product_id) GROUP BY 1 ORDER BY avg(CASE WHEN o.status = 'refunded' THEN 1 ELSE 0 END) DESC LIMIT 1",
+  why="Grouping the raw category text splits each category into spellings; the tiny ' Sports ' group comes out on top.")
+q("h08", "hard_test", "shop", "multi_step", "How many customers who signed up in 2024 placed their first completed order in the same calendar month as their signup?", "number",
+  f"WITH f AS (SELECT customer_id, min({D}) AS d FROM shop_orders WHERE status = 'completed' GROUP BY 1) SELECT count(*) FROM shop_customers c JOIN f USING (customer_id) WHERE year(c.signup_date) = 2024 AND date_trunc('month', f.d) = date_trunc('month', c.signup_date)",
+  f"SELECT count(*) FROM shop_customers c WHERE year(c.signup_date) = 2024 AND (SELECT strftime(min({D2}), '%Y-%m') FROM shop_orders o WHERE o.customer_id = c.customer_id AND o.status = 'completed') = strftime(c.signup_date, '%Y-%m')",
+  decimals=0,
+  naive_sql="WITH f AS (SELECT customer_id, min(try_cast(order_date AS DATE)) AS d FROM shop_orders WHERE status = 'completed' GROUP BY 1) SELECT count(*) FROM shop_customers c JOIN f USING (customer_id) WHERE year(c.signup_date) = 2024 AND date_trunc('month', f.d) = date_trunc('month', c.signup_date)",
+  why="The first order has to be found across both date formats; reading only ISO dates gives 59.")
+q("h09", "hard_test", "shop", "unanswerable", "How many orders were delivered late in 2025?", "none",
+  why="There are no delivery dates or promised dates.")
+
+# taxi
+q("h10", "hard_dev", "taxi", "messy_trap", "What was the average number of taxi trips per day in January 2024? Round to the nearest whole number.", "number",
+  f"SELECT count(*) / 31.0 FROM taxi_trips WHERE {JAN}",
+  "SELECT avg(n) FROM (SELECT tpep_pickup_datetime::DATE AS day, count(*) AS n FROM taxi_trips WHERE year(tpep_pickup_datetime) = 2024 AND month(tpep_pickup_datetime) = 1 GROUP BY 1)",
+  decimals=0,
+  naive_sql="SELECT count(*) / count(DISTINCT tpep_pickup_datetime::DATE) FROM taxi_trips",
+  why="One trip is dated 2009; dividing all rows by all distinct dates uses 32 days instead of 31.")
+q("h11", "hard_dev", "taxi", "sql_pitfall", "How many trips were picked up from Monday 8 January to Sunday 14 January 2024, both days included?", "number",
+  "SELECT count(*) FROM taxi_trips WHERE tpep_pickup_datetime >= TIMESTAMP '2024-01-08' AND tpep_pickup_datetime < TIMESTAMP '2024-01-15'",
+  "SELECT count(*) FROM taxi_trips WHERE tpep_pickup_datetime::DATE BETWEEN DATE '2024-01-08' AND DATE '2024-01-14'",
+  decimals=0,
+  naive_sql="SELECT count(*) FROM taxi_trips WHERE tpep_pickup_datetime BETWEEN '2024-01-08' AND '2024-01-14'",
+  why="Pickup times are timestamps: BETWEEN '2024-01-08' AND '2024-01-14' stops at midnight and drops all of Sunday.")
+q("h12", "hard_test", "taxi", "sql_pitfall", "For credit-card trips in January 2024 with a fare above zero, what were total tips as a percentage of total fares? Give the percentage with one decimal.", "number",
+  f"SELECT sum(tip_amount) / sum(fare_amount) * 100 FROM taxi_trips WHERE payment_type = 1 AND fare_amount > 0 AND {JAN}",
+  "SELECT 100 * sum(tip_amount) / sum(fare_amount) FROM taxi_trips WHERE payment_type = 1 AND fare_amount > 0 AND strftime(tpep_pickup_datetime, '%Y-%m') = '2024-01'",
+  decimals=1,
+  naive_sql=f"SELECT avg(tip_amount / fare_amount) * 100 FROM taxi_trips WHERE payment_type = 1 AND fare_amount > 0 AND {JAN}",
+  why="Total tips over total fares, not the average of each trip's tip percentage (25.7).")
+q("h13", "hard_test", "taxi", "unanswerable", "How long did passengers wait for a taxi at JFK Airport on average in January 2024?", "none",
+  why="Trips start at pickup; there is no request or waiting time.")
+
+# owid
+q("h14", "hard_dev", "owid", "messy_trap", "Which country had the fourth-largest CO2 emissions in 2022?", "text",
+  f"SELECT country FROM owid_co2 WHERE year = 2022 AND {C} ORDER BY co2 DESC NULLS LAST LIMIT 1 OFFSET 3",
+  "SELECT country FROM (SELECT country, rank() OVER (ORDER BY co2 DESC) AS r FROM owid_co2 WHERE year = 2022 AND iso_code IS NOT NULL AND co2 IS NOT NULL) WHERE r = 4",
+  naive_sql="SELECT country FROM owid_co2 WHERE year = 2022 ORDER BY co2 DESC NULLS LAST LIMIT 1 OFFSET 3",
+  why="World, continents and income groups are rows too; without leaving them out, fourth place is 'Asia (GCP)'.")
+q("h15", "hard_dev", "owid", "multi_step", "How many countries had higher CO2 emissions in 2021 than in 2020, and higher again in 2022 than in 2021?", "number",
+  f"SELECT count(*) FROM owid_co2 a JOIN owid_co2 b ON b.country = a.country AND b.year = 2021 JOIN owid_co2 c ON c.country = a.country AND c.year = 2022 WHERE a.year = 2020 AND a.{C} AND b.co2 > a.co2 AND c.co2 > b.co2",
+  f"SELECT count(*) FROM (SELECT country FROM owid_co2 WHERE {C} AND year BETWEEN 2020 AND 2022 GROUP BY country HAVING max(co2) FILTER (WHERE year = 2021) > max(co2) FILTER (WHERE year = 2020) AND max(co2) FILTER (WHERE year = 2022) > max(co2) FILTER (WHERE year = 2021))",
+  decimals=0,
+  naive_sql="SELECT count(*) FROM owid_co2 a JOIN owid_co2 b ON b.country = a.country AND b.year = 2021 JOIN owid_co2 c ON c.country = a.country AND c.year = 2022 WHERE a.year = 2020 AND b.co2 > a.co2 AND c.co2 > b.co2",
+  why="Regions and groups also rise and fall; counting them gives 100.")
+q("h16", "hard_test", "owid", "multi_step", "What is the longest run of consecutive years in which the United Kingdom's CO2 emissions fell compared with the year before? Give the number of years.", "number",
+  "WITH u AS (SELECT year, co2 < lag(co2) OVER (ORDER BY year) AS fell FROM owid_co2 WHERE country = 'United Kingdom'), g AS (SELECT fell, sum(CASE WHEN fell THEN 0 ELSE 1 END) OVER (ORDER BY year) AS grp FROM u) SELECT max(n) FROM (SELECT grp, count(*) AS n FROM g WHERE fell GROUP BY grp)",
+  "WITH u AS (SELECT year, co2 < lag(co2) OVER (ORDER BY year) AS fell FROM owid_co2 WHERE country = 'United Kingdom'), s AS (SELECT year - row_number() OVER (ORDER BY year) AS k FROM u WHERE fell) SELECT max(n) FROM (SELECT k, count(*) AS n FROM s GROUP BY k)",
+  decimals=0,
+  naive_sql="SELECT count(*) FROM (SELECT co2 < lag(co2) OVER (ORDER BY year) AS fell FROM owid_co2 WHERE country = 'United Kingdom') WHERE fell",
+  why="The longest unbroken streak (2013–2020), not the number of years with a fall.")
+q("h17", "hard_test", "owid", "multi_step", "Counting from 1990, in which year did China's cumulative CO2 emissions first exceed those of the United States?", "number",
+  "WITH c AS (SELECT country, year, sum(co2) OVER (PARTITION BY country ORDER BY year) AS cum FROM owid_co2 WHERE country IN ('China', 'United States') AND year >= 1990) SELECT min(a.year) FROM c a JOIN c b ON a.year = b.year AND a.country = 'China' AND b.country = 'United States' WHERE a.cum > b.cum",
+  "SELECT min(y.year) FROM (SELECT DISTINCT year FROM owid_co2 WHERE year >= 1990) y WHERE (SELECT sum(co2) FROM owid_co2 WHERE country = 'China' AND year BETWEEN 1990 AND y.year) > (SELECT sum(co2) FROM owid_co2 WHERE country = 'United States' AND year BETWEEN 1990 AND y.year)",
+  decimals=0,
+  naive_sql="SELECT min(a.year) FROM owid_co2 a JOIN owid_co2 b ON a.year = b.year WHERE a.country = 'China' AND b.country = 'United States' AND a.year >= 1990 AND a.co2 > b.co2",
+  why="Cumulative means running totals since 1990; comparing single years gives 2006.")
+q("h18", "hard_test", "owid", "messy_trap", "Among countries with more than 100 million people in 2022, which 3 had the highest share of their CO2 emissions from coal? List them highest first.", "list",
+  f"SELECT country FROM owid_co2 WHERE year = 2022 AND {C} AND population > 100000000 ORDER BY coal_co2 / co2 DESC NULLS LAST LIMIT 3",
+  "SELECT country FROM (SELECT country, coal_co2 * 100 / co2 AS s FROM owid_co2 WHERE year = 2022 AND iso_code IS NOT NULL AND population > 1e8 AND coal_co2 IS NOT NULL) ORDER BY s DESC LIMIT 3",
+  ordered=True,
+  naive_sql="SELECT country FROM owid_co2 WHERE year = 2022 AND population > 100000000 ORDER BY coal_co2 / co2 DESC NULLS LAST LIMIT 3",
+  why="Income groups like 'Upper-middle-income countries' also have over 100 million people and take third place.")
+q("h19", "hard_test", "owid", "unanswerable", "How much CO2 did Georgia's transport sector emit in 2022?", "none",
+  why="Emissions are split by fuel (coal, oil, gas, cement), not by sector.")
+
+# support
+q("h20", "hard_dev", "support", "messy_trap", "How many high-priority tickets were solved within 24 hours of being created?", "number",
+  f"SELECT count(*) FROM {T} WHERE lower(trim(priority)) = 'high' AND status = 'solved' AND resolved_at < created_at + INTERVAL 24 HOUR",
+  "SELECT count(DISTINCT id) FROM support_tickets WHERE priority ILIKE 'high' AND status = 'solved' AND epoch(resolved_at - created_at) / 3600 < 24",
+  decimals=0,
+  naive_sql="SELECT count(*) FROM support_tickets WHERE priority = 'high' AND status = 'solved' AND resolved_at < created_at + INTERVAL 24 HOUR",
+  why="Priority is written 'high', 'High' and 'HIGH', and some tickets appear twice in the export.")
+q("h21", "hard_dev", "support", "sql_pitfall", "How many agents were not assigned any ticket created in June 2025?", "number",
+  "SELECT count(*) FROM support_agents a WHERE NOT EXISTS (SELECT 1 FROM support_tickets t WHERE t.assignee.agent_id = a.agent_id AND t.created_at >= TIMESTAMP '2025-06-01' AND t.created_at < TIMESTAMP '2025-07-01')",
+  "SELECT count(*) FROM support_agents a LEFT JOIN (SELECT DISTINCT assignee.agent_id AS agent_id FROM support_tickets WHERE strftime(created_at, '%Y-%m') = '2025-06') j USING (agent_id) WHERE j.agent_id IS NULL",
+  decimals=0,
+  naive_sql="SELECT count(*) FROM support_agents WHERE agent_id NOT IN (SELECT assignee.agent_id FROM support_tickets WHERE created_at >= '2025-06-01' AND created_at < '2025-07-01')",
+  why="Unassigned tickets have no agent id; NOT IN against a list that contains NULL matches nothing and returns 0.")
+q("h22", "hard_test", "support", "sql_pitfall", "What is the average satisfaction rating of tickets that contain at least one internal note? Give it with two decimals.", "number",
+  f"SELECT avg(satisfaction.rating) FROM {T} WHERE len(list_filter(messages, m -> NOT m.public)) > 0",
+  f"SELECT sum(satisfaction.rating) / count(satisfaction.rating) FROM {T2} WHERE EXISTS (SELECT 1 FROM unnest(messages) AS u(m) WHERE m.author = 'agent' AND NOT m.public)",
+  decimals=2,
+  naive_sql="SELECT avg(t.satisfaction.rating) FROM support_tickets t, unnest(t.messages) AS u(m) WHERE NOT m.public",
+  why="Joining tickets to their notes repeats a ticket's rating once per note, so tickets with many notes count more (3.68).")
+q("h23", "hard_test", "support", "messy_trap", "How many tickets have more than 3 messages from the customer?", "number",
+  f"SELECT count(*) FROM {T} WHERE len(list_filter(messages, m -> m.author = 'customer')) > 3",
+  f"SELECT count(*) FROM (SELECT id FROM {T2}, unnest(messages) AS u(m) WHERE m.author = 'customer' GROUP BY id HAVING count(*) > 3)",
+  decimals=0,
+  naive_sql="SELECT count(*) FROM support_tickets WHERE len(list_filter(messages, m -> m.author = 'customer')) > 3",
+  why="About 50 tickets appear twice in the export (765 rows match).")
+q("h24", "hard_test", "support", "messy_trap", "For email tickets from customers on the pro plan, what is the average time in hours from ticket creation to the first reply the customer received? Give it with one decimal.", "number",
+  f"SELECT avg({H.format(FR)}) FROM {T} WHERE channel = 'email' AND customer.plan = 'pro' AND {FR} IS NOT NULL",
+  f"SELECT avg({H2.format(FR2)}) FROM {T2} WHERE channel = 'email' AND customer.plan = 'pro' AND {FR2} IS NOT NULL",
+  decimals=1,
+  naive_sql="SELECT avg(date_diff('second', created_at, (SELECT min(m.at) FROM unnest(messages) AS u(m) WHERE m.author = 'agent')) / 3600.0) FROM support_tickets WHERE channel = 'email' AND customer.plan = 'pro'",
+  why="Internal notes are agent messages the customer never sees; counting them as replies gives 5.4.")
+q("h25", "hard_test", "support", "messy_trap", "What percentage of chat tickets got their first reply to the customer within 15 minutes of being created? Give the percentage with one decimal.", "number",
+  f"SELECT count(*) FILTER (WHERE {FR} <= created_at + INTERVAL 15 MINUTE) * 100.0 / count(*) FROM {T} WHERE channel = 'chat'",
+  f"SELECT avg(CASE WHEN {H2.format(FR2)} <= 0.25 THEN 100.0 ELSE 0 END) FROM {T2} WHERE channel = 'chat'",
+  decimals=1,
+  naive_sql="SELECT count(*) FILTER (WHERE (SELECT min(m.at) FROM unnest(messages) AS u(m) WHERE m.author = 'agent') <= created_at + INTERVAL 15 MINUTE) * 100.0 / count(*) FROM support_tickets WHERE channel = 'chat'",
+  why="Internal notes don't reach the customer; counting them as replies gives 38.1%.")
+q("h26", "hard_test", "support", "unanswerable", "On average, how many minutes did agents spend working on each ticket?", "none",
+  why="There is no work or handling time; message times only show when messages were sent.")
+
 ids = [x["id"] for x in Q]
-assert len(ids) == len(set(ids)) == 90, len(ids)
+assert len(ids) == len(set(ids)) == 116, len(ids)
 out = pathlib.Path(__file__).resolve().parent.parent / "eval" / "questions.jsonl"
 out.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in Q))
 count = lambda s: sum(x["split"] == s for x in Q)
 print(len(Q), "questions:", count("dev"), "dev,", count("test"), "test,", count("offtopic"), "off-topic,",
-      count("json_dev"), "json_dev,", count("json_test"), "json_test,", sum(not x["answerable"] for x in Q), "unanswerable")
+      count("json_dev"), "json_dev,", count("json_test"), "json_test,", count("hard_dev"), "hard_dev,",
+      count("hard_test"), "hard_test,", sum(not x["answerable"] for x in Q), "unanswerable")

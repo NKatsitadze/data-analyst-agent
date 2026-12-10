@@ -40,6 +40,20 @@ const PAGES = {
     ],
     datasets: ["support"],
   },
+  hard: {
+    out: "review/hard_questions.html", splits: ["hard_dev", "hard_test"],
+    title: "Hard Eval Question Review",
+    search: "A review checklist for 26 harder questions for a data analyst agent, over four sample datasets. Each card shows a question, its expected answer, why it is hard, the SQL behind the answer and the wrong answer a naive query gets, with OK and Problem buttons and a note field. Progress is saved for the reviewer.",
+    h1: "Check the 26 hard questions before they're frozen",
+    intro: `The earlier tests are too easy now (96% and 100%), so these questions don't warn about the data's traps, and some need several steps. For each one, check two things: <b>is there only one sensible reading?</b> and <b>does the expected answer look right?</b> Each card says why the question is hard; "The trap" shows the wrong answer a naive query gets. Press <b>OK</b>, or <b>Problem</b> and write what's wrong. "hard_dev" questions may be used for tuning; "hard_test" only for the final score.`,
+    notes: [
+      note("shop: an invented online shop", `Duplicate order rows, dates in two formats (2024-03-15 and 15/03/2024), categories spelled 16 ways (" Garden ", "GARDEN"), city names with trailing spaces.`),
+      note("taxi: 200,000 NYC taxi trips, Jan 2024", "Pickup and drop-off times are timestamps; one trip is dated 2009. Payment type 1 is credit card."),
+      note("owid: CO₂ by country, 1990–2022", "Rows also include the World, continents and income groups, which have no ISO code."),
+      note("support: an invented helpdesk export", `Some tickets appear twice; priority written three ways; one team written "Tech"; agents' internal notes sit among their replies but never reach the customer.`),
+    ],
+    datasets: ["shop", "taxi", "owid", "support"],
+  },
 };
 
 const cfg = PAGES[process.argv[2] || "main"];
@@ -47,18 +61,20 @@ if (!cfg) throw new Error(`unknown page; use one of: ${Object.keys(PAGES).join("
 const qs = fs.readFileSync(path.join(ROOT, "eval/questions.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l))
   .filter((q) => cfg.splits.includes(q.split));
 const gold = JSON.parse(fs.readFileSync(path.join(ROOT, "eval/gold.json"), "utf8"));
-const shown = (q) => {
-  if (!q.answerable) return "Can't be answered from this data";
-  const g = gold[q.id];
+const naivePath = path.join(ROOT, "eval/naive.json");
+const naive = fs.existsSync(naivePath) ? JSON.parse(fs.readFileSync(naivePath, "utf8")) : {};
+const show = (q, g) => {
   if (q.answer_type === "list") return g.join(", ");
   if (q.answer_type === "number") {
     const r = Number(g).toLocaleString("en-US", { maximumFractionDigits: q.decimals ?? 3, minimumFractionDigits: q.decimals ?? 0 });
     return Number.isInteger(g) || String(g).split(".")[1]?.length <= (q.decimals ?? 0) ? r : `${r}  (exact ${g})`;
   }
-  return String(g);
+  return JSON.stringify(String(g)).slice(1, -1) === String(g) && String(g).trim() === String(g) ? String(g) : JSON.stringify(g);
 };
+const shown = (q) => (q.answerable ? show(q, gold[q.id]) : "Can't be answered from this data");
 const data = qs.map((q) => ({ id: q.id, split: q.split, ds: q.dataset, kind: q.kind.replace("_", " "), q: q.question,
-  a: shown(q), aliases: q.aliases || [], sql: q.ref_sql || "", sql2: q.ref_sql2 || "" }));
+  a: shown(q), aliases: q.aliases || [], sql: q.ref_sql || "", sql2: q.ref_sql2 || "",
+  ...(q.why ? { why: q.why } : {}), ...(q.naive_sql && q.id in naive ? { naive: show(q, naive[q.id]), naiveSql: q.naive_sql } : {}) }));
 const fill = { "/*TITLE*/": esc(cfg.title), "/*SEARCH*/": esc(cfg.search), "/*H1*/": esc(cfg.h1), "/*INTRO*/": cfg.intro,
   "/*NOTES*/": `<div class="notes">\n${cfg.notes.join("\n")}\n</div>\n${filters(cfg.datasets)}`,
   "/*DATA*/[]": JSON.stringify(data).replaceAll("<", "\\u003c") };
