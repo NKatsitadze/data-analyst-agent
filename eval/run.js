@@ -13,7 +13,7 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { ROOT } from "./lib/duck.js";
 import { openWorkerDb } from "./lib/duck_pool.js";
-import { score } from "./score.js";
+import { scoreReadings } from "./score.js";
 import { runAgent } from "../web/agent/agent.js";
 import { PROMPT_VERSION } from "../web/agent/prompt.js";
 import { buildRequest, costOf, EFFORT, MODEL } from "../web/agent/request.js";
@@ -25,6 +25,8 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
 
 const questions = fs.readFileSync(path.join(ROOT, "eval/questions.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 const gold = JSON.parse(fs.readFileSync(path.join(ROOT, "eval/gold.json"), "utf8"));
+const readingsPath = path.join(ROOT, "eval/readings.json");
+const readings = fs.existsSync(readingsPath) ? JSON.parse(fs.readFileSync(readingsPath, "utf8")) : {}; // other readings of ambiguous questions
 
 let dir, config;
 if (args.resume) {
@@ -81,11 +83,11 @@ async function worker() {
     const { db, tables } = await dbFor(q.dataset);
     const t0 = Date.now();
     const r = await runAgent({ question: q.question, tables, db, callModel, history: (q.context || []).map((c) => ({ ...c, checked: true })) }); // context turns are verified by make_gold.js
-    const s = r.status === "answered" ? score(q, gold[q.id], r.answer) : { correct: false, reason: r.status };
+    const s = r.status === "answered" ? scoreReadings(q, gold[q.id], readings[q.id]?.map((x) => x.value), r.answer) : { correct: false, reason: r.status };
     const row = {
       id: q.id, dataset: q.dataset, kind: q.kind, status: r.status, correct: s.correct, reason: s.reason || "",
       value: r.answer?.value ?? null, answerable: r.answer?.answerable ?? null, answer: r.answer?.answer ?? null,
-      follow_up: r.answer?.follow_up ?? null, follow_up_dropped: r.followUpDropped ?? null,
+      ...(q.readings ? { reading: s.reading ?? null } : {}), follow_up: r.answer?.follow_up ?? null, follow_up_dropped: r.followUpDropped ?? null,
       grounded: r.grounding ? r.grounding.ok : null, value_grounded: r.grounding ? r.grounding.valueOk : null, ungrounded: r.grounding?.numbers.filter((n) => !n.grounded).map((n) => n.text) ?? [],
       steps: r.steps, tool_calls: r.log.length, tool_errors: r.log.filter((l) => l.isError).length,
       usage: r.usage, cost: r.cost, seconds: Math.round((Date.now() - t0) / 100) / 10, error: r.error,
@@ -120,6 +122,11 @@ const summary = {
   grounded: pct(answeredRows.filter((r) => r.grounded).length, answeredRows.length),
   value_grounded: pct(answeredRows.filter((r) => r.value_grounded).length, answeredRows.length),
   usage, cache_read_share: pct(usage.cache_read_input_tokens || 0, (usage.input_tokens || 0) + (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0)),
+  // Ambiguous questions: which reading the agent answered (0 = the most likely one) and how often it offered another.
+  ...(scored.some((r) => "reading" in r) ? {
+    readings: scored.filter((r) => "reading" in r).reduce((m, r) => ((m[r.reading ?? "none"] = (m[r.reading ?? "none"] || 0) + 1), m), {}),
+    offered: pct(scored.filter((r) => "reading" in r && r.follow_up).length, scored.filter((r) => "reading" in r).length),
+  } : {}),
   cost_total: +cost.toFixed(4), cost_per_question: +(cost / (scored.length || 1)).toFixed(5),
   avg_seconds: +(scored.reduce((a, r) => a + r.seconds, 0) / (scored.length || 1)).toFixed(1),
 };

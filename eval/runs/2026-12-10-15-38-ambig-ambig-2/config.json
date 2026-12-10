@@ -1,0 +1,18 @@
+{
+ "split": "ambig",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "ambig-2",
+ "questions": [
+  "a01",
+  "a02",
+  "a03",
+  "a04",
+  "a05",
+  "a06",
+  "a07",
+  "a08"
+ ]
+}

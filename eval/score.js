@@ -26,6 +26,16 @@ export function parseDate(s) {
 
 const splitList = (s) => String(s ?? "").split(/\s*(?:[,;\n]|\band\b|→|->)\s*/i).map(normText).filter(Boolean);
 
+// Ambiguous questions have more than one reasonable reading (q.readings, q.alt_sql): gold is the most likely
+// reading's answer and alts the others' (eval/readings.json). An answer matching any reading is correct;
+// reading says which (0 = the most likely one).
+export function scoreReadings(q, gold, alts, a) {
+  const s = score(q, gold, a);
+  if (s.correct || !alts?.length) return { ...s, reading: s.correct && alts?.length ? 0 : null };
+  const i = alts.findIndex((g) => score(q, g, a).correct);
+  return i >= 0 ? { correct: true, reading: i + 1 } : { ...s, reason: `${s.reason} (or another reading: ${alts.map((g) => JSON.stringify(g)).join(", ")})`, reading: null };
+}
+
 // q: the question record; gold: the gold value (number, string, or array); a: the agent's final_answer input.
 export function score(q, gold, a) {
   if (!a) return { correct: false, reason: "no final answer" };

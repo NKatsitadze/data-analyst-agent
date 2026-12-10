@@ -47,6 +47,8 @@ review and run 3 times. The questions cover:
 | Nested JSON (separate set: 20 questions on an invented helpdesk export, 15 frozen test) | **45/45** over 3 runs, plus 5/5 dev (prompt v2) |
 | Follow-up questions (16, after scripted earlier turns; 10 frozen test) | **29/30** over 3 runs (prompt v3), 9/10 with the live v3.2; dev 6/6 |
 | Hard set (26 questions, unnamed traps and SQL pitfalls, 18 frozen test) | **94.4%** at medium effort, 92.6% at low (3 runs each); every miss a real error |
+| Hidden meaning (14 questions, mostly an invented billing export where voids, refunds and history rows hide what a row means; 10 frozen test) | **63.3%** (19/30 over 3 runs); dev 4/4. Not saturated: the agent spots messy values but sometimes misreads what rows mean |
+| Ambiguous questions (8, any reasonable reading counts) | **0/24** silent guesses: the agent always said which reading it used and offered the other in 19/24, so a clarifying-question tool wasn't built |
 | Biggest file tested in the browser | **41M rows / 630 MB Parquet** (a year of NYC taxi trips): loads in 0.5 s, full scan in 2.5 s |
 
 All 5 misses are the same judgment call. The agent dropped rows it considered invalid (a 15,400-mile taxi trip,

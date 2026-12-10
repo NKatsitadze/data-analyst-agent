@@ -1,0 +1,33 @@
+{
+ "run": "2026-12-10-15-36-hidden_test-hidden-test-2",
+ "split": "hidden_test",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "hidden-test-2",
+ "questions": 10,
+ "scored": 10,
+ "failures": 0,
+ "correct": 7,
+ "accuracy": "70.0%",
+ "by_dataset": "billing 6/8, support 0/1, shop 1/1",
+ "by_kind": "hidden_meaning 6/9, unanswerable 1/1",
+ "statuses": {
+  "answered": 10
+ },
+ "avg_steps": 5.9,
+ "avg_tool_errors": 1,
+ "grounded": "77.8%",
+ "value_grounded": "100.0%",
+ "usage": {
+  "input_tokens": 144,
+  "output_tokens": 28736,
+  "cache_read_input_tokens": 243775,
+  "cache_creation_input_tokens": 37751
+ },
+ "cache_read_share": "86.5%",
+ "cost_total": 0.0215,
+ "cost_per_question": 0.00215,
+ "avg_seconds": 17.6
+}

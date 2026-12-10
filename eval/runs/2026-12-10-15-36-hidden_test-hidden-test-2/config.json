@@ -1,0 +1,20 @@
+{
+ "split": "hidden_test",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "hidden-test-2",
+ "questions": [
+  "m02",
+  "m03",
+  "m04",
+  "m06",
+  "m07",
+  "m09",
+  "m10",
+  "m12",
+  "m13",
+  "m14"
+ ]
+}

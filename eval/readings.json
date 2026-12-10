@@ -1,0 +1,62 @@
+{
+ "a01": [
+  {
+   "label": "emissions per person, latest year",
+   "value": "Qatar"
+  }
+ ],
+ "a02": [
+  {
+   "label": "growth in percent",
+   "value": "Laos"
+  }
+ ],
+ "a03": [
+  {
+   "label": "card-paid trips (cash tips aren't recorded)",
+   "value": 4.174424479947529
+  },
+  {
+   "label": "only trips with a tip",
+   "value": 4.389098380008784
+  }
+ ],
+ "a04": [
+  {
+   "label": "most sales value",
+   "value": "Deluxe Mouse"
+  }
+ ],
+ "a05": [
+  {
+   "label": "completed orders only",
+   "value": 444
+  }
+ ],
+ "a06": [
+  {
+   "label": "typical (median)",
+   "value": 22.37472222222222
+  }
+ ],
+ "a07": [
+  {
+   "label": "all customer accounts",
+   "value": 398
+  },
+  {
+   "label": "customers who ever had a subscription",
+   "value": 332
+  }
+ ],
+ "a08": [
+  {
+   "label": "cash collected (payments minus refunds)",
+   "value": 148126.46879999997
+  },
+  {
+   "label": "amount invoiced minus credit notes",
+   "value": 158227.1364
+  }
+ ]
+}

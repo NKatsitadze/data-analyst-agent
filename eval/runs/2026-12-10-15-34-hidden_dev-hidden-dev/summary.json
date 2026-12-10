@@ -1,0 +1,33 @@
+{
+ "run": "2026-12-10-15-34-hidden_dev-hidden-dev",
+ "split": "hidden_dev",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "hidden-dev",
+ "questions": 4,
+ "scored": 4,
+ "failures": 0,
+ "correct": 4,
+ "accuracy": "100.0%",
+ "by_dataset": "billing 4/4",
+ "by_kind": "hidden_meaning 3/3, unanswerable 1/1",
+ "statuses": {
+  "answered": 4
+ },
+ "avg_steps": 3.5,
+ "avg_tool_errors": 0,
+ "grounded": "66.7%",
+ "value_grounded": "100.0%",
+ "usage": {
+  "input_tokens": 36,
+  "output_tokens": 5921,
+  "cache_read_input_tokens": 29941,
+  "cache_creation_input_tokens": 18129
+ },
+ "cache_read_share": "62.2%",
+ "cost_total": 0.0055,
+ "cost_per_question": 0.00138,
+ "avg_seconds": 12.7
+}

@@ -1,0 +1,39 @@
+{
+ "run": "2026-12-10-15-36-ambig-ambig-1",
+ "split": "ambig",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "ambig-1",
+ "questions": 8,
+ "scored": 8,
+ "failures": 0,
+ "correct": 7,
+ "accuracy": "87.5%",
+ "by_dataset": "owid 2/2, taxi 1/1, shop 2/2, support 1/1, billing 1/2",
+ "by_kind": "ambiguous 7/8",
+ "statuses": {
+  "answered": 8
+ },
+ "avg_steps": 4.5,
+ "avg_tool_errors": 0.25,
+ "grounded": "75.0%",
+ "value_grounded": "100.0%",
+ "usage": {
+  "input_tokens": 88,
+  "output_tokens": 14006,
+  "cache_read_input_tokens": 96103,
+  "cache_creation_input_tokens": 36931
+ },
+ "cache_read_share": "72.2%",
+ "readings": {
+  "0": 6,
+  "1": 1,
+  "none": 1
+ },
+ "offered": "75.0%",
+ "cost_total": 0.0126,
+ "cost_per_question": 0.00157,
+ "avg_seconds": 14.3
+}

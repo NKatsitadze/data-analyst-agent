@@ -9,14 +9,19 @@ export const DATASETS = {
   taxi: ["taxi_trips.parquet", "taxi_zones.csv"],
   shop: ["shop_orders.csv", "shop_customers.csv", "shop_products.csv"],
   support: ["support_tickets.json", "support_agents.jsonl"],
+  // Eval only (not a site sample), in eval/data: meaning hidden in codes, a lookup table and history rows.
+  billing: ["billing_accounts.csv", "billing_subscriptions.csv", "billing_events.csv", "billing_event_codes.csv", "billing_fx_rates.csv"],
 };
+
+// Site samples live in web/samples; eval-only datasets in eval/data.
+const fileOf = (f) => [path.join(ROOT, "web/samples", f), path.join(ROOT, "eval/data", f)].find((p) => fs.existsSync(p));
 
 // Opens a fresh in-process DuckDB with one dataset loaded and the sandbox on. Returns the async db interface
 // used by web/agent (query(sql) -> {columns, rows}) plus the loaded table names.
 export async function openDataset(name) {
   const files = DATASETS[name];
   if (!files) throw new Error(`unknown dataset ${name}`);
-  return openFiles(files.map((f) => ({ name: f, bytes: fs.readFileSync(path.join(ROOT, "web/samples", f)) })));
+  return openFiles(files.map((f) => ({ name: f, bytes: fs.readFileSync(fileOf(f) ?? path.join(ROOT, "web/samples", f)) })));
 }
 
 // The same for any files: [{name, bytes}], where bytes is a Buffer or Uint8Array.

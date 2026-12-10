@@ -6,6 +6,7 @@
 | 2026-12-09 | Nika | 20 nested-JSON questions (5 json_dev, 15 json_test) | 20 OK, 0 problems | ~2 min (20:26–20:28 UTC, about 6.5 s per question) |
 | 2026-12-10 | Nika | 26 hard questions (8 hard_dev, 18 hard_test) | 26 OK, 0 problems | ~3.5 min (11:20–11:24 UTC, about 8 s per question) |
 | 2026-12-10 | Nika | 16 follow-up questions (6 follow_dev, 10 follow_test) | 14 OK, 2 notes (below) | ~3 min over two sittings (12:06–12:08 and 12:41 UTC) |
+| 2026-12-10 | Nika | 22 hidden-meaning and ambiguous questions (4 hidden_dev, 10 hidden_test, 8 ambig), [review page](https://claude.ai/artifact/KWe6jJkh1Ro8NJhd4krMAi) | 22 OK, no notes | ~2.5 min (15:31–15:33 UTC) |
 
 How: on the review page (https://claude.ai/artifact/6hSsxqMAJJDXz9eJP21p2p; for the JSON questions,
 https://claude.ai/artifact/ETT8wdSACTGx3NEsPD6QLT; for the hard questions,
@@ -23,5 +24,5 @@ Follow-up review notes, both kept as they are because they describe what the que
 - f11 (the cement question): "reads like a main question rather than a follow-up, but still could be one". It is
   the new-topic case: the earlier turn about Georgia must not narrow it.
 
-From this review on, the **test split is frozen**, and so are json_test, hard_test and follow_test. Don't change test questions or their gold answers. If a test
+From this review on, the **test split is frozen**, and so are json_test, hard_test, follow_test, hidden_test and ambig. Don't change test questions or their gold answers. If a test
 gold answer later turns out to be wrong, fix it in a separate, recorded change and say so in RESULTS.md.

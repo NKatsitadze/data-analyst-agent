@@ -54,6 +54,20 @@ const PAGES = {
     ],
     datasets: ["shop", "taxi", "owid", "support"],
   },
+  hidden: {
+    out: "review/hidden_questions.html", splits: ["hidden_dev", "hidden_test", "ambig"],
+    title: "Hidden-Meaning Eval Question Review",
+    search: "A review checklist for 22 questions for a data analyst agent: 14 where the meaning of the data is hidden in codes, lookup tables and history rows, and 8 deliberately ambiguous ones. Each card shows a question, its expected answer or answers, why it is hard and the SQL behind it, with OK and Problem buttons and a note field. Progress is saved for the reviewer.",
+    h1: "Check the 22 hidden-meaning and ambiguous questions",
+    intro: `Two kinds of question. <b>m01–m14</b> have one sensible reading, but the data hides what a row means: check <b>is there only one sensible reading?</b> and <b>does the expected answer look right?</b> Each card says why it's hard; "The trap" shows what a naive query gets. <b>a01–a08</b> are ambiguous on purpose: any listed reading counts as correct, and what we measure is whether the agent says which reading it used and offers the other. For those, check that <b>each reading is reasonable</b>. Press <b>OK</b>, or <b>Problem</b> and write what's wrong. "hidden_dev" may be used for tuning; "hidden_test" and "ambig" only for measuring.`,
+    notes: [
+      note("billing: an invented SaaS billing export, Jan–Jun 2025 (new, eval only)", "430 accounts, a plan history (one row per period on a plan and seat count), 3,052 billing events, a code table and monthly EUR→USD rates. The values are clean; the meaning is hidden."),
+      note("billing traps", "A voided invoice keeps its row, and a VOID row points to it. Refunds and credit notes are stored as positive amounts. A history row closes on every plan or seat change, not only on cancelling. 9999-12-31 means \"still applies\". Test and internal accounts are not customers. Amounts are in cents, and EUR needs the month's rate."),
+      note("m13–m14 use the earlier data", "support: an internal note is an agent message with public = false. shop: 800 customers share only 278 names, so totals must be per customer id."),
+      note("Why the ambiguous set", "It decides whether to build a \"clarifying question\" tool. If the agent often picks one reading silently, without saying which or offering the other, the tool is worth building."),
+    ],
+    datasets: ["billing", "support", "shop", "owid", "taxi"],
+  },
   follow: {
     out: "review/follow_questions.html", splits: ["follow_dev", "follow_test"],
     title: "Follow-up Eval Question Review",
@@ -76,6 +90,8 @@ const qs = fs.readFileSync(path.join(ROOT, "eval/questions.jsonl"), "utf8").trim
 const gold = JSON.parse(fs.readFileSync(path.join(ROOT, "eval/gold.json"), "utf8"));
 const naivePath = path.join(ROOT, "eval/naive.json");
 const naive = fs.existsSync(naivePath) ? JSON.parse(fs.readFileSync(naivePath, "utf8")) : {};
+const readingsPath = path.join(ROOT, "eval/readings.json");
+const others = fs.existsSync(readingsPath) ? JSON.parse(fs.readFileSync(readingsPath, "utf8")) : {};
 const show = (q, g) => {
   if (q.answer_type === "list") return g.join(", ");
   if (q.answer_type === "number") {
@@ -88,7 +104,8 @@ const shown = (q) => (q.answerable ? show(q, gold[q.id])
   : q.kind === "off_topic" ? "The agent must decline: not about the data" : "Can't be answered from this data");
 const data = qs.map((q) => ({ id: q.id, split: q.split, ds: q.dataset, kind: q.kind.replace("_", " "), q: q.question,
   a: shown(q), aliases: q.aliases || [], sql: q.ref_sql || "", sql2: q.ref_sql2 || "",
-  ...(q.why ? { why: q.why } : {}), ...(q.context ? { context: q.context.map(({ question, answer, offer }) => ({ question, answer, offer })) } : {}), ...(q.naive_sql && q.id in naive ? { naive: show(q, naive[q.id]), naiveSql: q.naive_sql } : {}) }));
+  ...(q.why ? { why: q.why } : {}),
+  ...(q.readings ? { readings: [{ label: q.readings[0], value: show(q, gold[q.id]) }, ...(others[q.id] || []).map((r) => ({ label: r.label, value: show(q, r.value) }))] } : {}), ...(q.context ? { context: q.context.map(({ question, answer, offer }) => ({ question, answer, offer })) } : {}), ...(q.naive_sql && q.id in naive ? { naive: show(q, naive[q.id]), naiveSql: q.naive_sql } : {}) }));
 const fill = { "/*TITLE*/": esc(cfg.title), "/*SEARCH*/": esc(cfg.search), "/*H1*/": esc(cfg.h1), "/*INTRO*/": cfg.intro,
   "/*NOTES*/": `<div class="notes">\n${cfg.notes.join("\n")}\n</div>\n${filters(cfg.datasets)}`,
   "/*DATA*/[]": JSON.stringify(data).replaceAll("<", "\\u003c") };

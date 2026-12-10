@@ -1,0 +1,6 @@
+code,description
+INV,Invoice issued to the customer
+PAY,Payment received from the customer for the referenced invoice
+REF,Refund paid back to the customer (stored as a positive amount)
+CRN,Credit note: reduces what the customer owes on the referenced invoice (stored as a positive amount)
+VOID,"Cancels the referenced invoice, which was never owed; the invoice row itself is kept unchanged"

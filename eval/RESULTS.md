@@ -65,6 +65,13 @@ declined: 3/3 in every run.
 | 2026-12-10 | 12-43-dev-dev-v3.2 | dev (20) | Haiku 5.5 / medium / v3.2 | 20/20 | 100.0% | 94.1% | 3.45 | $0.020 | 7.5 |
 | 2026-12-10 | 12-43-json_dev-json-dev-v3.2 | json_dev (5) | Haiku 5.5 / medium / v3.2 | 5/5 | 100.0% | 100.0% | 3.8 | $0.007 | 9.1 |
 | 2026-12-10 | 12-44-hard_dev-hard-dev-v3.2 | hard_dev (8) | Haiku 5.5 / medium / v3.2 | 8/8 | 100.0% | 87.5% | 4.13 | $0.011 | 9.3 |
+| 2026-12-10 | 15-34-hidden_dev-hidden-dev | hidden_dev (4) | Haiku 5.5 / medium / v3.2 | 4/4 | 100.0% | 66.7% | 3.5 | $0.005 | 12.7 |
+| 2026-12-10 | 15-34-hidden_test-hidden-test-1 | hidden_test (10) | Haiku 5.5 / medium / v3.2 | 6/10 | 88.9% | 44.4% | 6 | $0.026 | 20.1 |
+| 2026-12-10 | 15-36-ambig-ambig-1 | ambig (8) | Haiku 5.5 / medium / v3.2 | 7/8 | 100.0% | 75.0% | 4.5 | $0.013 | 14.3 |
+| 2026-12-10 | 15-36-hidden_test-hidden-test-2 | hidden_test (10) | Haiku 5.5 / medium / v3.2 | 7/10 | 100.0% | 77.8% | 5.9 | $0.021 | 17.6 |
+| 2026-12-10 | 15-38-ambig-ambig-2 | ambig (8) | Haiku 5.5 / medium / v3.2 | 7/8 | 100.0% | 100.0% | 4 | $0.010 | 12.1 |
+| 2026-12-10 | 15-38-hidden_test-hidden-test-3 | hidden_test (10) | Haiku 5.5 / medium / v3.2 | 6/10 | 88.9% | 44.4% | 6.2 | $0.023 | 19.3 |
+| 2026-12-10 | 15-40-ambig-ambig-3 | ambig (8) | Haiku 5.5 / medium / v3.2 | 7/8 | 87.5% | 75.0% | 3.88 | $0.009 | 11.4 |
 
 ## What the misses are
 
@@ -256,6 +263,68 @@ Kinds:
 - v3.1 and v3.2 only change the offer's wording and display, so the frozen tests weren't re-run for them; the dev
   splits stayed at 100%.
 - Cost: $0.27 for all runs of this work. A follow-up costs about the same as a first question (~$0.001).
+
+## Hidden meaning, and is a clarifying-question tool needed? (2026-12-10, prompt v3.2)
+
+**Why.** The earlier sets are close to saturated (hard set 94.4%), and their few misses came from meaning hidden in a
+field. And before building a tool that lets the agent ask a clarifying question, we wanted to know whether it
+actually guesses silently on ambiguous questions.
+
+**New data.** `billing`, an invented SaaS billing export (eval only, in `eval/data`, made by
+`scripts/make_billing.mjs`): 430 accounts, a plan history, 3,052 billing events, a code table and EUR→USD rates. The
+values are clean; what a row means is hidden:
+- a voided invoice keeps its INV row, and a VOID row points to it;
+- refunds and credit notes are stored as positive amounts;
+- a history row closes on every plan or seat change, not only on cancelling, and 9999-12-31 means "still applies";
+- test and internal accounts are not customers;
+- amounts are in cents, and EUR needs the month's rate.
+
+**Questions.** 22, reviewed by Nika (all OK):
+- **hidden_dev (4) and hidden_test (10):** 12 on billing, one on support (an internal note is a message with
+  public = false), one on shop (800 customers share 278 names). Like the hard set, each has two agreeing reference
+  SQLs and a naive SQL that must score wrong.
+- **ambig (8):** questions with two or three reasonable readings that give different answers, like "How many
+  customers do we have?" (subscribed now, all customer accounts, ever subscribed). Any listed reading counts as
+  correct. What's measured is whether the agent says which reading it used and offers the other. The decision rule
+  was written down before the run: build the clarifying tool only if the agent silently picks a reading in 3 or more
+  of the 8.
+
+**Results (3 runs each, 1 for dev).**
+
+| Split | Run 1 | Run 2 | Run 3 | Total |
+|---|---|---|---|---|
+| hidden_dev | 4/4 | – | – | 4/4 |
+| hidden_test | 6/10 | 7/10 | 6/10 | **19/30 = 63.3%** |
+| ambig (any reading) | 7/8 | 7/8 | 7/8 | 21/24 |
+
+**The hidden set is not saturated.** All 11 misses, read from the traces:
+- **m04, 2 of 3 runs:** summed voided invoices into "amount invoiced". The answer said so ("did not net off VOID"), even
+  though the code table describes VOID.
+- **m06, 1 of 3:** the same mistake: a voided invoice for ten times the seats picked the wrong top customer.
+- **m10, 3 of 3:** twice it counted refunded invoices as still unpaid (amount − payments − credits + refunds > 0),
+  giving 57 instead of 44. That's a debatable reading rather than a plain error; the expected answer stays, since a
+  refund doesn't make the customer owe the invoice again. The third run hit an SQL error and gave no number.
+- **m12, 2 of 3:** answered "seats in use" with the seats paid for, once saying so as an assumption, instead of
+  saying the data has no usage.
+- **m13, 2 of 3:** didn't remove repeated tickets; one run noticed them and left them in anyway.
+- **m14, 1 of 3:** ran out of its 8 steps before the final sum.
+
+The pattern: the agent finds the code table and the odd values but doesn't always act on what they mean. It
+is good at spotting mess in values (casing, duplicates, date formats), and worse at the meaning of rows.
+
+**Ambiguous questions: no silent guessing, so no clarifying tool.** In all 24 answers the agent said what it
+computed ("across all 200,000 trips", "counting every status", "only account_type 'customer'"). 0 of 24 were silent
+picks against a threshold of 3. In 19 of 24 it also offered or reported the other reading (offers on 75%, 75%, 88% of
+answers). The gaps are where it didn't notice a second reading at all:
+- a03 "What's the average tip?": 3 of 3 answered over all trips without noticing that cash tips aren't recorded.
+- a01 "Which country emits the most CO2?": 2 of 3 didn't mention per-person emissions.
+
+A clarifying tool wouldn't fix those, since the agent would first have to notice the ambiguity to ask. The one miss
+(a08, revenue in June, 3 of 3) is $158,197: invoices minus credit notes minus voids *recorded in June*, including
+voids of May invoices. It explained its method each time and offered the alternative; it is a fourth defensible
+reading not in the list, left as a miss since the list is frozen.
+
+- Cost: $0.11 for all 7 runs. Hidden-meaning questions take more steps (about 6 against 4) and time (about 19 s).
 
 ## Effort experiment (dev)
 

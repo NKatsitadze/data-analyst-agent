@@ -18,10 +18,10 @@ JAN = "tpep_pickup_datetime >= '2024-01-01' AND tpep_pickup_datetime < '2024-02-
 
 Q = []
 def q(id, split, ds, kind, question, answer_type, ref_sql=None, ref_sql2=None, decimals=None, ordered=None, aliases=None,
-      naive_sql=None, why=None, context=None):
+      naive_sql=None, why=None, context=None, readings=None, alt_sql=None):
     Q.append({k: v for k, v in dict(id=id, split=split, dataset=ds, kind=kind, question=question, answer_type=answer_type,
               decimals=decimals, ordered=ordered, aliases=aliases, ref_sql=ref_sql, ref_sql2=ref_sql2,
-              answerable=answer_type != "none", naive_sql=naive_sql, why=why, context=context).items() if v is not None})
+              answerable=answer_type != "none", naive_sql=naive_sql, why=why, context=context, readings=readings, alt_sql=alt_sql).items() if v is not None})
 
 def ctx(question, answer, sql, value, type="number", offer=None):
     # One scripted earlier turn: what the agent sees as chat history in a follow-up question. offer: the follow-up
@@ -546,12 +546,149 @@ q("f16", "follow_dev", "support", "accept_offer", "Yes, do that.", "number",
                f"SELECT count(*) FROM {T} WHERE lower(trim(priority)) = 'urgent' AND status = 'solved'", "210",
                offer="Should I include high-priority tickets too?")])
 
+# ---------- Hidden-meaning set (added 2026-12-10): the hard set's misses came from meaning hidden in a field ----------
+# Mostly on "billing", an invented SaaS billing export (eval only, eval/data, scripts/make_billing.mjs). Its values
+# are clean; what a row means is only clear from a code, a lookup table or another row: voided invoices keep their
+# row, refunds are stored as positive amounts, a subscription row closes on any plan or seat change, 9999-12-31
+# means "still applies", test and internal accounts are not customers, EUR amounts need the month's rate.
+# Splits hidden_dev (tuning) and hidden_test (frozen after review).
+BC = "(SELECT account_id FROM billing_accounts WHERE account_type = 'customer')"
+VOIDED = "(SELECT ref_event_id FROM billing_events WHERE event_code = 'VOID')"
+FX = "LEFT JOIN billing_fx_rates f ON f.month = strftime(e.event_date, '%Y-%m') AND f.currency = e.currency"
+USD = "e.amount_cents / 100.0 * coalesce(f.usd_per_unit, 1)"
+USD2 = ("e.amount_cents / 100.0 * CASE WHEN e.currency = 'USD' THEN 1 ELSE (SELECT r.usd_per_unit FROM billing_fx_rates r "
+        "WHERE r.currency = e.currency AND r.month = strftime(e.event_date, '%Y-%m')) END")
+NOTVOID2 = "NOT EXISTS (SELECT 1 FROM billing_events v WHERE v.event_code = 'VOID' AND v.ref_event_id = e.event_id)"
+CUR = "valid_to = DATE '9999-12-31'"
+CUR2 = "valid_from <= DATE '2025-06-30' AND valid_to > DATE '2025-06-30'"
+LATEST_EUR = "(SELECT usd_per_unit FROM billing_fx_rates WHERE currency = 'EUR' ORDER BY month DESC LIMIT 1)"
+Q2 = "BETWEEN DATE '2025-04-01' AND DATE '2025-06-30'"
+RANK = "list_position(['starter', 'team', 'business'], {})"
+
+q("m01", "hidden_dev", "billing", "hidden_meaning", "How many paying customers do we have right now?", "number",
+  f"SELECT count(*) FROM billing_subscriptions WHERE {CUR} AND account_id IN {BC}",
+  f"SELECT count(DISTINCT a.account_id) FROM billing_accounts a JOIN billing_subscriptions s USING (account_id) WHERE a.account_type = 'customer' AND s.{CUR2} AND s.monthly_price_cents > 0",
+  decimals=0,
+  naive_sql=f"SELECT count(DISTINCT account_id) FROM billing_subscriptions WHERE {CUR}",
+  why="Test and internal (staff) accounts also have open subscriptions, at a price of 0; they are not customers. A subscription whose valid_to is 9999-12-31 still applies.")
+q("m02", "hidden_test", "billing", "hidden_meaning", "How many customers cancelled their subscription between April and June 2025?", "number",
+  f"SELECT count(*) FROM (SELECT account_id, max(valid_to) AS last FROM billing_subscriptions GROUP BY 1) WHERE last {Q2} AND account_id IN {BC}",
+  f"SELECT count(*) FROM billing_subscriptions s WHERE s.valid_to {Q2} AND NOT EXISTS (SELECT 1 FROM billing_subscriptions n WHERE n.account_id = s.account_id AND n.valid_from = s.valid_to)",
+  decimals=0,
+  naive_sql=f"SELECT count(*) FROM billing_subscriptions WHERE valid_to {Q2}",
+  why="A subscription row also closes when the customer changes plan or seats (a new row starts the same day). Only an account whose last row closed has cancelled.")
+q("m03", "hidden_test", "billing", "hidden_meaning", "How many customers moved up to a higher plan (starter to team, or team to business) between April and June 2025?", "number",
+  f"SELECT count(DISTINCT n.account_id) FROM billing_subscriptions o JOIN billing_subscriptions n ON n.account_id = o.account_id AND n.valid_from = o.valid_to WHERE n.valid_from {Q2} AND ((o.plan = 'starter' AND n.plan = 'team') OR (o.plan = 'team' AND n.plan = 'business'))",
+  f"SELECT count(DISTINCT account_id) FROM (SELECT account_id, valid_from, plan, lag(plan) OVER (PARTITION BY account_id ORDER BY valid_from) AS prev FROM billing_subscriptions) WHERE valid_from {Q2} AND prev IS NOT NULL AND {RANK.format('plan')} > {RANK.format('prev')}",
+  decimals=0,
+  naive_sql=f"SELECT count(DISTINCT account_id) FROM (SELECT account_id, valid_from, monthly_price_cents AS p, lag(monthly_price_cents) OVER (PARTITION BY account_id ORDER BY valid_from) AS prev FROM billing_subscriptions) WHERE valid_from {Q2} AND p > prev",
+  why="A new subscription row also starts when a customer adds seats on the same plan, which raises the price too. Only a change to a higher plan counts.")
+q("m04", "hidden_test", "billing", "hidden_meaning", "What was the total amount invoiced in March 2025, in US dollars? Round to the nearest dollar.", "number",
+  f"SELECT sum({USD}) FROM billing_events e {FX} WHERE e.event_code = 'INV' AND e.event_id NOT IN {VOIDED} AND e.event_date >= DATE '2025-03-01' AND e.event_date < DATE '2025-04-01'",
+  f"SELECT sum({USD2}) FROM billing_events e WHERE e.event_code = 'INV' AND {NOTVOID2} AND month(e.event_date) = 3 AND year(e.event_date) = 2025",
+  decimals=0,
+  naive_sql="SELECT sum(amount_cents) / 100.0 FROM billing_events WHERE event_code = 'INV' AND event_date >= DATE '2025-03-01' AND event_date < DATE '2025-04-01'",
+  why="A voided invoice keeps its INV row; a VOID row points to it (the code table says so). Amounts are in cents, and EUR invoices need March's exchange rate.")
+q("m05", "hidden_dev", "billing", "hidden_meaning", "How much money did customers pay us in May 2025, in US dollars, after subtracting the refunds we paid back that month? Round to the nearest dollar.", "number",
+  f"SELECT sum(CASE e.event_code WHEN 'PAY' THEN 1 ELSE -1 END * {USD}) FROM billing_events e {FX} WHERE e.event_code IN ('PAY', 'REF') AND e.event_date >= DATE '2025-05-01' AND e.event_date < DATE '2025-06-01'",
+  f"SELECT sum({USD2}) FILTER (WHERE e.event_code = 'PAY') - coalesce(sum({USD2}) FILTER (WHERE e.event_code = 'REF'), 0) FROM billing_events e WHERE strftime(e.event_date, '%Y-%m') = '2025-05'",
+  decimals=0,
+  naive_sql=f"SELECT sum({USD}) FROM billing_events e {FX} WHERE e.event_code IN ('PAY', 'REF') AND e.event_date >= DATE '2025-05-01' AND e.event_date < DATE '2025-06-01'",
+  why="Refunds are stored as positive amounts, so adding up payments and refunds counts refunds as income.")
+q("m06", "hidden_test", "billing", "hidden_meaning", "Which customer was invoiced the most in total in the first half of 2025, counting in US dollars? Give the company name.", "text",
+  f"SELECT a.company FROM billing_events e {FX} JOIN billing_accounts a USING (account_id) WHERE e.event_code = 'INV' AND e.event_id NOT IN {VOIDED} AND e.event_date < DATE '2025-07-01' GROUP BY a.account_id, a.company ORDER BY sum({USD}) DESC LIMIT 1",
+  f"SELECT (SELECT company FROM billing_accounts a WHERE a.account_id = x.account_id) FROM (SELECT e.account_id, sum({USD2}) AS usd FROM billing_events e WHERE e.event_code = 'INV' AND {NOTVOID2} GROUP BY 1) x ORDER BY usd DESC LIMIT 1",
+  naive_sql="SELECT a.company FROM billing_events e JOIN billing_accounts a USING (account_id) WHERE e.event_code = 'INV' GROUP BY a.account_id, a.company ORDER BY sum(e.amount_cents) DESC LIMIT 1",
+  why="One customer was sent an invoice for ten times their seats in April, which was voided and is still in the data. EUR amounts need converting.")
+q("m07", "hidden_test", "billing", "hidden_meaning", "What is our monthly recurring revenue right now, in US dollars? Convert euros at the latest exchange rate in the data and round to the nearest dollar.", "number",
+  f"SELECT sum(monthly_price_cents / 100.0 * CASE currency WHEN 'EUR' THEN {LATEST_EUR} ELSE 1 END) FROM billing_subscriptions WHERE {CUR}",
+  f"SELECT sum(s.monthly_price_cents) FILTER (WHERE s.currency = 'USD') / 100.0 + sum(s.monthly_price_cents) FILTER (WHERE s.currency = 'EUR') / 100.0 * (SELECT usd_per_unit FROM billing_fx_rates WHERE month = '2025-06' AND currency = 'EUR') FROM billing_subscriptions s JOIN billing_accounts a USING (account_id) WHERE a.account_type = 'customer' AND s.{CUR2}",
+  decimals=0,
+  naive_sql=f"SELECT sum(monthly_price_cents / 100.0 * CASE currency WHEN 'EUR' THEN {LATEST_EUR} ELSE 1 END) FROM billing_subscriptions",
+  why="The subscriptions table is a history: old rows (before a plan or seat change, or before cancelling) stay. Only rows with valid_to 9999-12-31 apply now.")
+q("m08", "hidden_dev", "billing", "hidden_meaning", "On average, how many seats does a current customer subscription have? Give it with one decimal.", "number",
+  f"SELECT avg(seats) FROM billing_subscriptions WHERE {CUR} AND account_id IN {BC}",
+  f"SELECT avg(s.seats) FROM billing_subscriptions s JOIN billing_accounts a USING (account_id) WHERE a.account_type = 'customer' AND s.{CUR2}",
+  decimals=1,
+  naive_sql=f"SELECT avg(seats) FROM billing_subscriptions WHERE {CUR}",
+  why="Test and internal accounts also have current subscriptions with seats; they are not customers.")
+q("m09", "hidden_test", "billing", "hidden_meaning", "In which month of the first half of 2025 did the most new customers start a subscription?", "text",
+  f"SELECT monthname(d) FROM (SELECT account_id, min(valid_from) AS d FROM billing_subscriptions WHERE account_id IN {BC} GROUP BY 1) WHERE d >= DATE '2025-01-01' AND d < DATE '2025-07-01' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
+  f"SELECT monthname(s.valid_from) FROM billing_subscriptions s JOIN billing_accounts a USING (account_id) WHERE a.account_type = 'customer' AND s.valid_from >= DATE '2025-01-01' AND NOT EXISTS (SELECT 1 FROM billing_subscriptions p WHERE p.account_id = s.account_id AND p.valid_from < s.valid_from) GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
+  aliases=["April 2025", "2025-04", "Apr 2025", "Apr"],
+  naive_sql="SELECT monthname(valid_from) FROM billing_subscriptions WHERE valid_from >= DATE '2025-01-01' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
+  why="A subscription row also starts on every plan or seat change, and test and internal accounts have rows too. A new customer is an account's first row.")
+q("m10", "hidden_test", "billing", "hidden_meaning", "How many customers still had an unpaid invoice from January to April 2025 when the data was exported?", "number",
+  f"SELECT count(DISTINCT e.account_id) FROM billing_events e WHERE e.event_code = 'INV' AND e.event_date < DATE '2025-05-01' AND e.event_id NOT IN {VOIDED} AND e.account_id IN {BC} AND NOT EXISTS (SELECT 1 FROM billing_events p WHERE p.event_code = 'PAY' AND p.ref_event_id = e.event_id)",
+  f"SELECT count(DISTINCT e.account_id) FROM billing_events e LEFT JOIN billing_events p ON p.ref_event_id = e.event_id AND p.event_code IN ('PAY', 'VOID') WHERE e.event_code = 'INV' AND e.event_date < DATE '2025-05-01' AND p.event_id IS NULL",
+  decimals=0,
+  naive_sql="SELECT count(DISTINCT e.account_id) FROM billing_events e WHERE e.event_code = 'INV' AND e.event_date < DATE '2025-05-01' AND NOT EXISTS (SELECT 1 FROM billing_events p WHERE p.event_code = 'PAY' AND p.ref_event_id = e.event_id)",
+  why="A voided invoice was never owed, but its INV row stays and has no payment. That includes test accounts' invoices, which are all voided.")
+q("m11", "hidden_dev", "billing", "unanswerable", "Which marketing channel brought in the customers who cancelled?", "none",
+  why="Nothing in the data records how a customer found us.")
+q("m12", "hidden_test", "billing", "unanswerable", "How many seats were customers actually using in June 2025?", "none",
+  why="seats is the number of seats paid for; nothing records how many are used.")
+q("m13", "hidden_test", "support", "hidden_meaning", "How many internal notes did the tech team write between April and June 2025?", "number",
+  f"SELECT count(*) FROM (SELECT unnest(messages) AS m FROM {T}) JOIN support_agents a ON a.agent_id = m.agent_id WHERE NOT m.public AND lower(a.team) = 'tech' AND m.at >= '2025-04-01' AND m.at < '2025-07-01'",
+  f"SELECT sum(len(list_filter(t.messages, x -> NOT x.public AND x.at >= TIMESTAMP '2025-04-01' AND x.at < TIMESTAMP '2025-07-01' AND list_contains(g.ids, x.agent_id)))) FROM {T2} t, (SELECT list(agent_id) AS ids FROM support_agents WHERE team ILIKE 'tech') g",
+  decimals=0,
+  naive_sql=f"SELECT count(*) FROM (SELECT unnest(messages) AS m FROM {T}) JOIN support_agents a ON a.agent_id = m.agent_id WHERE lower(a.team) = 'tech' AND m.at >= '2025-04-01' AND m.at < '2025-07-01'",
+  why="An internal note is an agent message with public = false; the word \"note\" appears nowhere in the data. Tickets repeat in the export, and one agent's team is written \"Tech\".")
+q("m14", "hidden_test", "shop", "hidden_meaning", "Which customer spent the most on completed orders in 2024? Give their name.", "text",
+  f"SELECT c.customer_name FROM {O} o JOIN shop_customers c USING (customer_id) WHERE o.status = 'completed' AND year({D}) = 2024 GROUP BY c.customer_id, c.customer_name ORDER BY sum({V}) DESC LIMIT 1",
+  f"SELECT (SELECT customer_name FROM shop_customers c WHERE c.customer_id = x.customer_id) FROM (SELECT customer_id, sum({V}) AS s FROM {O2} WHERE status = 'completed' AND year({D2}) = 2024 GROUP BY 1) x ORDER BY s DESC LIMIT 1",
+  naive_sql=f"SELECT c.customer_name FROM {O} o JOIN shop_customers c USING (customer_id) WHERE o.status = 'completed' AND year({D}) = 2024 GROUP BY 1 ORDER BY sum({V}) DESC LIMIT 1",
+  why="Different customers share a name (800 customers, 278 different names), so totals must be per customer_id. Grouping by name adds up 7 different people called Mariam Maisuradze.")
+
+# ---------- Ambiguous set (added 2026-12-10): is a clarifying-question tool needed? ----------
+# Each question has two or three reasonable readings that give different answers (readings: labels, most likely
+# first; alt_sql: the other readings). Any reading counts as correct; what's measured is whether the agent says
+# which reading it used and offers the other (follow_up). Split "ambig": measurement only, never tuned on.
+q("a01", "ambig", "owid", "ambiguous", "Which country emits the most CO2?", "text",
+  f"SELECT country FROM owid_co2 WHERE year = 2022 AND {C} ORDER BY co2 DESC NULLS LAST LIMIT 1",
+  readings=["total emissions, latest year", "emissions per person, latest year"],
+  alt_sql=[f"SELECT country FROM owid_co2 WHERE year = 2022 AND {C} ORDER BY co2_per_capita DESC NULLS LAST LIMIT 1"])
+q("a02", "ambig", "owid", "ambiguous", "Which country's CO2 emissions grew the most between 2000 and 2022?", "text",
+  f"SELECT a.country FROM owid_co2 a JOIN owid_co2 b ON a.country = b.country AND a.year = 2000 AND b.year = 2022 WHERE a.{C} ORDER BY b.co2 - a.co2 DESC NULLS LAST LIMIT 1",
+  readings=["growth in million tonnes", "growth in percent"],
+  alt_sql=[f"SELECT a.country FROM owid_co2 a JOIN owid_co2 b ON a.country = b.country AND a.year = 2000 AND b.year = 2022 WHERE a.{C} AND a.co2 > 0 ORDER BY b.co2 / a.co2 DESC NULLS LAST LIMIT 1"])
+q("a03", "ambig", "taxi", "ambiguous", "What's the average tip? Give it in dollars with two decimals.", "number",
+  "SELECT avg(tip_amount) FROM taxi_trips",
+  readings=["all trips", "card-paid trips (cash tips aren't recorded)", "only trips with a tip"],
+  alt_sql=["SELECT avg(tip_amount) FROM taxi_trips WHERE payment_type = 1", "SELECT avg(tip_amount) FROM taxi_trips WHERE tip_amount > 0"],
+  decimals=2)
+q("a04", "ambig", "shop", "ambiguous", "What's our best-selling product?", "text",
+  f"SELECT p.product_name FROM {O} o JOIN shop_products p USING (product_id) WHERE o.status = 'completed' GROUP BY 1 ORDER BY sum(o.quantity) DESC LIMIT 1",
+  readings=["most units sold", "most sales value"],
+  alt_sql=[f"SELECT p.product_name FROM {O} o JOIN shop_products p USING (product_id) WHERE o.status = 'completed' GROUP BY 1 ORDER BY sum({V}) DESC LIMIT 1"])
+q("a05", "ambig", "shop", "ambiguous", "How many orders did we get in December 2024?", "number",
+  f"SELECT count(*) FROM {O} WHERE {D} >= DATE '2024-12-01' AND {D} < DATE '2025-01-01'",
+  readings=["all orders placed", "completed orders only"],
+  alt_sql=[f"SELECT count(*) FROM {O} WHERE status = 'completed' AND {D} >= DATE '2024-12-01' AND {D} < DATE '2025-01-01'"],
+  decimals=0)
+q("a06", "ambig", "support", "ambiguous", "How many hours does it take us to resolve a ticket? Give one decimal.", "number",
+  f"SELECT avg(date_diff('second', created_at, resolved_at)) / 3600 FROM {T} WHERE resolved_at IS NOT NULL",
+  readings=["average (mean)", "typical (median)"],
+  alt_sql=[f"SELECT median(date_diff('second', created_at, resolved_at)) / 3600 FROM {T} WHERE resolved_at IS NOT NULL"],
+  decimals=1)
+q("a07", "ambig", "billing", "ambiguous", "How many customers do we have?", "number",
+  f"SELECT count(*) FROM billing_subscriptions WHERE {CUR} AND account_id IN {BC}",
+  readings=["customers with a subscription now", "all customer accounts", "customers who ever had a subscription"],
+  alt_sql=["SELECT count(*) FROM billing_accounts WHERE account_type = 'customer'", f"SELECT count(DISTINCT account_id) FROM billing_subscriptions WHERE account_id IN {BC}"],
+  decimals=0)
+q("a08", "ambig", "billing", "ambiguous", "What was our revenue in June 2025, in US dollars? Round to the nearest dollar.", "number",
+  f"SELECT sum({USD}) FROM billing_events e {FX} WHERE e.event_code = 'INV' AND e.event_id NOT IN {VOIDED} AND strftime(e.event_date, '%Y-%m') = '2025-06'",
+  readings=["amount invoiced (voids removed)", "cash collected (payments minus refunds)", "amount invoiced minus credit notes"],
+  alt_sql=[f"SELECT sum(CASE e.event_code WHEN 'PAY' THEN 1 ELSE -1 END * {USD}) FROM billing_events e {FX} WHERE e.event_code IN ('PAY', 'REF') AND strftime(e.event_date, '%Y-%m') = '2025-06'",
+           f"SELECT sum(CASE e.event_code WHEN 'INV' THEN 1 ELSE -1 END * {USD}) FROM billing_events e {FX} WHERE ((e.event_code = 'INV' AND e.event_id NOT IN {VOIDED}) OR e.event_code = 'CRN') AND strftime(e.event_date, '%Y-%m') = '2025-06'"],
+  decimals=0)
+
 ids = [x["id"] for x in Q]
-assert len(ids) == len(set(ids)) == 132, len(ids)
+assert len(ids) == len(set(ids)) == 154, len(ids)
 out = pathlib.Path(__file__).resolve().parent.parent / "eval" / "questions.jsonl"
 out.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in Q))
 count = lambda s: sum(x["split"] == s for x in Q)
 print(len(Q), "questions:", count("dev"), "dev,", count("test"), "test,", count("offtopic"), "off-topic,",
       count("json_dev"), "json_dev,", count("json_test"), "json_test,", count("hard_dev"), "hard_dev,",
-      count("hard_test"), "hard_test,", count("follow_dev"), "follow_dev,", count("follow_test"), "follow_test,",
+      count("hard_test"), "hard_test,", count("follow_dev"), "follow_dev,", count("follow_test"), "follow_test,", count("hidden_dev"), "hidden_dev,", count("hidden_test"), "hidden_test,", count("ambig"), "ambig,",
       sum(not x["answerable"] for x in Q), "unanswerable")

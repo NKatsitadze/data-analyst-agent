@@ -11,6 +11,7 @@ const questions = fs.readFileSync(path.join(ROOT, "eval/questions.jsonl"), "utf8
 const open = {};
 const gold = {};
 const naive = {}; // the naive (trap-falling) answer of each hard question, for the review page
+const readings = {}; // ambiguous questions: the answer of each other reasonable reading
 let problems = 0;
 
 async function answerOf(q, sql) {
@@ -63,6 +64,19 @@ for (const q of questions) {
     // Hard questions also carry naive_sql: the query someone would write if they fell into the question's trap.
     // It must run and score as wrong, or the question isn't actually hard.
     let note = (q.ref_sql2 ? "(2 SQL agree)" : "") + await checkContext(q);
+    // Ambiguous questions: every other reading must give a different answer from the main one and from each other,
+    // or the question isn't ambiguous in a way that matters.
+    if (q.alt_sql) {
+      if (q.readings?.length !== q.alt_sql.length + 1) throw new Error("readings needs one label per reading (main first)");
+      const vals = [gold[q.id]];
+      for (const sql of q.alt_sql) {
+        const v = await answerOf(q, sql).catch((e) => { throw new Error(`alt SQL failed: ${e.message.split("\n")[0]}`); });
+        if (vals.some((g) => score(q, g, asAnswer(q, v)).correct)) throw new Error(`another reading gives the same answer: ${JSON.stringify(v)}`);
+        vals.push(v);
+      }
+      readings[q.id] = vals.slice(1).map((value, i) => ({ label: q.readings[i + 1], value }));
+      note += ` other readings: ${vals.slice(1).map((v) => JSON.stringify(v)).join(", ")}`;
+    }
     if (q.naive_sql) {
       const n = await answerOf(q, q.naive_sql).catch((e) => { throw new Error(`naive SQL failed: ${e.message.split("\n")[0]}`); });
       if (score(q, gold[q.id], asAnswer(q, n)).correct) throw new Error(`naive SQL also scores as correct: ${JSON.stringify(n)}`);
@@ -77,6 +91,7 @@ for (const q of questions) {
 }
 for (const o of Object.values(open)) o.close();
 fs.writeFileSync(path.join(ROOT, "eval/gold.json"), JSON.stringify(gold, null, 1) + "\n");
+fs.writeFileSync(path.join(ROOT, "eval/readings.json"), JSON.stringify(readings, null, 1) + "\n");
 if (Object.keys(naive).length) fs.writeFileSync(path.join(ROOT, "eval/naive.json"), JSON.stringify(naive, null, 1) + "\n");
 console.log(`\n${Object.keys(gold).length} gold answers, ${problems} problems`);
 process.exit(problems ? 1 : 0);

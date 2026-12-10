@@ -4,12 +4,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "./lib/duck.js";
-import { score } from "./score.js";
+import { scoreReadings } from "./score.js";
 import { checkAnswer } from "../web/agent/verify.js";
 
 const dir = path.resolve(process.argv[2] || "");
 const questions = Object.fromEntries(fs.readFileSync(path.join(ROOT, "eval/questions.jsonl"), "utf8").trim().split("\n").map((l) => { const q = JSON.parse(l); return [q.id, q]; }));
 const gold = JSON.parse(fs.readFileSync(path.join(ROOT, "eval/gold.json"), "utf8"));
+const readingsPath = path.join(ROOT, "eval/readings.json");
+const readings = fs.existsSync(readingsPath) ? JSON.parse(fs.readFileSync(readingsPath, "utf8")) : {}; // other readings of ambiguous questions
 const rows = fs.readFileSync(path.join(dir, "results.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 let changed = 0;
 const out = rows.map((r) => {
@@ -19,9 +21,9 @@ const out = rows.map((r) => {
   // head: the question without earlier turns; plus the scripted earlier answers, which make_gold.js verifies.
   const sources = [t.head ?? t.messages[0].content, ...(questions[r.id]?.context || []).map((c) => c.answer), ...t.log.map((l) => l.content)];
   const a = { answer: r.answer, value: r.value, answerable: r.answerable };
-  const s = score(questions[r.id], gold[r.id], a);
+  const s = scoreReadings(questions[r.id], gold[r.id], readings[r.id]?.map((x) => x.value), a);
   const g = r.answerable ? checkAnswer(a, sources) : null;
-  const next = { ...r, correct: s.correct, reason: s.reason || "", grounded: g ? g.ok : null, value_grounded: g ? g.valueOk : null, ungrounded: g ? g.numbers.filter((n) => !n.grounded).map((n) => n.text) : [] };
+  const next = { ...r, ...(questions[r.id]?.readings ? { reading: s.reading ?? null } : {}), correct: s.correct, reason: s.reason || "", grounded: g ? g.ok : null, value_grounded: g ? g.valueOk : null, ungrounded: g ? g.numbers.filter((n) => !n.grounded).map((n) => n.text) : [] };
   if (next.correct !== r.correct || next.grounded !== r.grounded) { changed++; console.log(`${r.id}: correct ${r.correct}→${next.correct}, grounded ${r.grounded}→${next.grounded} ${next.ungrounded.join(", ")}`); }
   return next;
 });

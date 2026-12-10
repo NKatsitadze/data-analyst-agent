@@ -29,7 +29,10 @@ column names, a few sample rows and size-capped query results reach the model. P
   and hard_dev / hard_test (harder questions with unnamed traps; review page:
   https://claude.ai/artifact/JQsRS71sr3HQk4WDbwwNUS)
   and follow_dev / follow_test (follow-ups after scripted earlier turns; review page:
-  https://claude.ai/artifact/P6rCVzQtmr5zy1vzygiWQt).
+  https://claude.ai/artifact/P6rCVzQtmr5zy1vzygiWQt)
+  and hidden_dev / hidden_test (meaning hidden in codes, lookups and history rows; mostly the eval-only billing data in
+  `eval/data`) plus ambig (ambiguous questions, measurement only, never tuned on; review page:
+  https://claude.ai/artifact/KWe6jJkh1Ro8NJhd4krMAi).
 - Prompt and tool changes must be general: never name a dataset, column or eval question in the prompt.
 - Keep message history append-only: send assistant turns back exactly as received (thinking blocks included),
   cap tool results when they're created, and add reminders as new blocks.

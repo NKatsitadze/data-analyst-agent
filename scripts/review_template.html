@@ -42,6 +42,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:64px;padding:8px 10px
 .status{font-size:13px;color:var(--mut);min-height:20px}
 .why{font-size:15px;margin:8px 0 0;max-width:none}
 .ctx{border-left:3px solid var(--rule);padding:2px 0 2px 12px;margin:10px 0 4px;font-size:15px;color:var(--mut)}
+.rd{margin:4px 0 0;padding-left:20px}.rd li{margin:2px 0}
 .ctx p{margin:2px 0;max-width:none}.ctx b{color:var(--ink);font-weight:600}
 @media(max-width:600px){.strip{grid-template-columns:repeat(15,minmax(0,1fr))}}
 </style></head><body>
@@ -64,7 +65,7 @@ list.innerHTML = Q.map((q) => `<div class="card" id="${q.id}" data-ds="${q.ds}">
 <div class="meta"><span>${q.id}</span><span class="${q.split.endsWith("test") ? "test" : "dev"}">${q.split}</span><span>${esc(q.ds)}</span><span>${esc(q.kind)}</span></div>
 ${q.context ? q.context.map((c) => `<div class="ctx"><p><b>Earlier question:</b> ${esc(c.question)}</p><p><b>Earlier answer:</b> ${esc(c.answer)}</p>${c.offer ? `<p><b>The agent offered:</b> ${esc(c.offer)} <i>(the user pressed "Yes, do that")</i></p>` : ""}</div>`).join("") : ""}
 <div class="q">${q.context ? "Follow-up: " : ""}${esc(q.q)}</div>
-<div class="ans"><span>Expected answer</span><strong>${esc(q.a)}</strong></div>
+${q.readings ? `<div class="ans"><span>Accepted answers, one per reading (the first is the most likely)</span><ul class="rd">${q.readings.map((r) => `<li>${esc(r.label)}: <strong>${esc(r.value)}</strong></li>`).join("")}</ul></div>` : `<div class="ans"><span>Expected answer</span><strong>${esc(q.a)}</strong></div>`}
 ${q.aliases.length ? `<div class="meta">Also accepted: ${esc(q.aliases.join(" · "))}</div>` : ""}
 ${q.why ? `<p class="why"><b>Why it's hard:</b> ${esc(q.why)}</p>` : ""}
 ${q.sql ? `<details><summary>How the answer was computed${q.sql2 ? " (two independent ways, they agree)" : ""}</summary><pre>${esc(q.sql)}</pre>${q.sql2 ? `<pre>${esc(q.sql2)}</pre>` : ""}</details>` : ""}

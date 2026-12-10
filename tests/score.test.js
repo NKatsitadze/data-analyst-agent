@@ -1,7 +1,7 @@
 // The eval scorer and small helpers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { score, parseDate, parseNumber } from "../eval/score.js";
+import { score, scoreReadings, parseDate, parseNumber } from "../eval/score.js";
 import { cleanSql, tableName } from "../web/agent/sql.js";
 
 const A = (value, answerable = true) => ({ value, answerable });
@@ -32,6 +32,20 @@ test("text, lists and dates", () => {
   assert.equal(score(d, "2024-01-07", A("2024-01-07")).correct, true);
   assert.equal(score(d, "2024-01-07", A("January 7, 2024")).correct, true);
   assert.equal(parseDate("7 Jan 2024"), "2024-01-07");
+});
+
+test("ambiguous questions: any reading counts, and the run records which", () => {
+  const q = { answerable: true, answer_type: "number", decimals: 0, readings: ["now", "all", "ever"] };
+  const ans = (v) => ({ answerable: true, value: String(v) });
+  assert.deepEqual(scoreReadings(q, 303, [398, 332], ans(303)), { correct: true, reading: 0 });
+  assert.deepEqual(scoreReadings(q, 303, [398, 332], ans("332 customers")), { correct: true, reading: 2 });
+  const miss = scoreReadings(q, 303, [398, 332], ans(300));
+  assert.equal(miss.correct, false); assert.equal(miss.reading, null); assert.match(miss.reason, /another reading: 398, 332/);
+  const t = { answerable: true, answer_type: "text" };
+  assert.equal(scoreReadings(t, "China", ["Qatar"], ans("qatar")).reading, 1);
+  // Questions without other readings score exactly as before.
+  assert.deepEqual(scoreReadings(q, 303, undefined, ans(303)), { correct: true, reading: null });
+  assert.equal(scoreReadings(q, 303, undefined, ans(398)).correct, false);
 });
 
 test("unanswerable questions", () => {
