@@ -279,3 +279,13 @@ test("follow-ups: an earlier offer is in the history, so a plain yes makes sense
   const failed = firstMessage("Again?", ["t"], [{ question: "How many?", answer: "", sql: "", ok: false, offer: "Should I retry?" }]);
   assert.ok(!failed.includes("Offered:"), "a failed turn has no offer");
 });
+
+test("follow-ups: numbers from an earlier answer that passed the check count as grounded", async () => {
+  const turn = { question: "How many customers never ordered?", answer: "42 customers never placed an order.", sql: "SELECT 1", ok: true };
+  const say = [reply([final("51 customers have no completed order, 9 more than the 42 before.", "51")])];
+  const checked = await run(say, { question: "Only completed orders?", history: [{ ...turn, checked: true }] });
+  const flagged = (r) => [...new Set(r.grounding.numbers.filter((x) => !x.grounded).map((x) => x.text))];
+  assert.deepEqual(flagged(checked), ["51", "9"], "42 is accepted from the checked answer; 51 and 9 still need a query");
+  const unchecked = await run(say, { question: "Only completed orders?", history: [turn] });
+  assert.ok(flagged(unchecked).includes("42"), "an unchecked earlier answer is not a source");
+});

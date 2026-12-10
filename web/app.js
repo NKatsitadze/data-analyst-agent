@@ -53,7 +53,7 @@ let data = null; // {tables, db, close, label}
 let controller = null; // set while a question runs
 let loading = false;
 let turns = 0;
-// Earlier turns of this chat, [{question, answer, sql, ok, offer}], so follow-ups work. Page memory only; cleared by New
+// Earlier turns of this chat, [{question, answer, sql, ok, offer, checked}], so follow-ups work. Page memory only; cleared by New
 // chat and by loading other data.
 let history = [];
 const charts = [];
@@ -262,7 +262,8 @@ function finishTurn(t, question, r, seconds) {
   const ok = r.status === "answered";
   // Remembered for follow-ups before anything else, so failed and stopped turns count too ("(no answer)").
   const offer = ok && r.answer.follow_up.length <= MAX_OFFER ? r.answer.follow_up : "";
-  history = [...history, { question, answer: r.answer?.answer ?? "", sql: r.answer?.evidence_sql.at(-1) ?? "", ok, offer }].slice(-MAX_HISTORY);
+  const checked = ok && r.answer.answerable && !!r.grounding?.ok; // every number in it came from a query
+  history = [...history, { question, answer: r.answer?.answer ?? "", sql: r.answer?.evidence_sql.at(-1) ?? "", ok, offer, checked }].slice(-MAX_HISTORY);
   t.lead.replaceWith(Object.assign(document.createElement("span"), { innerHTML: icon(ok ? "checkCircle" : "alert", ok ? "done" : "") }).firstChild);
   t.label.classList.remove("shimmer");
   t.label.textContent = `Worked for ${r.steps} step${r.steps === 1 ? "" : "s"} · ${seconds.toFixed(0)} s · $${r.cost.toFixed(4)}`;
@@ -288,7 +289,7 @@ function finishTurn(t, question, r, seconds) {
   if (!a.answerable) foot.append(pill("no", "ban", "The data can't answer this question"));
   else if (r.grounding.numbers.length) {
     foot.append(r.grounding.ok ? pill("ok", "checkCircle", "Every number came from a query result")
-      : pill("warn", "alert", `Not found in any query result: ${r.grounding.numbers.filter((x) => !x.grounded).map((x) => x.text).join(", ")}`));
+      : pill("warn", "alert", `Not found in any query result: ${[...new Set(r.grounding.numbers.filter((x) => !x.grounded).map((x) => x.text))].join(", ")}`));
   }
   const copy = el("button", "btn");
   copy.type = "button";

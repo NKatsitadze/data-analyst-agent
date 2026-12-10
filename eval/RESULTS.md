@@ -209,8 +209,14 @@ agent already checks for routinely (duplicates, casing, date formats, regions).
 
 **How memory works.** Each question is still a fresh agent run; the first message starts with a short summary of the
 chat's last 4 turns (question, answer cut to 600 characters, the last evidence SQL, and any offer the agent made). The
-oldest turns drop first so the message always fits the proxy's 8,000-character cap. The grounding check ignores the
-summary: a number copied from an earlier answer without a new query is flagged.
+oldest turns drop first so the message always fits the proxy's 8,000-character cap. For the grounding check, a
+number may come from this run's queries or from an earlier answer that passed the check itself (every number in it
+came from a query). A number from an unchecked earlier answer, or one worked out in the model's head, is flagged.
+- The earlier-answer rule was added after a live two-question chat: the correct follow-up "51 customers… 9 more than
+  the 42 before" was flagged for 42, which the previous, checked answer had already established. The warning now
+  also lists each flagged number once ("9", not "9, 42, 9").
+- Regrading every saved follow-up run with the new rule changed nothing: the numbers flagged there were all worked
+  out in the model's head.
 
 **Prompt v3.** One general line: when a question has two reasonable readings that give different results, answer the
 likely one, say which, and offer the other in `final_answer`'s new `follow_up` field.

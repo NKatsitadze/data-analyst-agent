@@ -23,7 +23,8 @@ It decides which tool to call and when, for up to 8 steps. The page shows each s
 marks any number in the answer that doesn't appear in a query result.
 
 **Follow-ups work.** Each question also sees a short summary of the chat's last four turns, so "and for 2025?" or
-"which of those three…?" make sense; numbers are still recomputed. When a question has two reasonable readings, the
+"which of those three…?" make sense. Numbers must still come from a query, in this turn or in an earlier answer that
+passed the same check. When a question has two reasonable readings, the
 agent answers one and offers the other, with a **"Yes, do that"** button. New chat or loading other data starts fresh.
 
 ## Results

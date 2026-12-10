@@ -80,7 +80,7 @@ async function worker() {
     const q = pending[next++];
     const { db, tables } = await dbFor(q.dataset);
     const t0 = Date.now();
-    const r = await runAgent({ question: q.question, tables, db, callModel, history: q.context || [] });
+    const r = await runAgent({ question: q.question, tables, db, callModel, history: (q.context || []).map((c) => ({ ...c, checked: true })) }); // context turns are verified by make_gold.js
     const s = r.status === "answered" ? score(q, gold[q.id], r.answer) : { correct: false, reason: r.status };
     const row = {
       id: q.id, dataset: q.dataset, kind: q.kind, status: r.status, correct: s.correct, reason: s.reason || "",

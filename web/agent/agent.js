@@ -6,7 +6,7 @@
 //
 // The history is append-only: assistant turns go back exactly as received (thinking blocks included), and
 // reminders are new text blocks after the tool results. Claude Haiku 5.5 checks that earlier history is unchanged.
-import { firstMessage, REMIND_FINAL, REMIND_LAST_STEP } from "./prompt.js";
+import { firstMessage, MAX_HISTORY, REMIND_FINAL, REMIND_LAST_STEP } from "./prompt.js";
 import { addUsage, costOf, MAX_STEPS } from "./request.js";
 import { executeTool } from "./tools.js";
 import { checkAnswer, checkGrounding } from "./verify.js";
@@ -21,16 +21,17 @@ function finalAnswer(input = {}) {
   };
 }
 
-// history: earlier turns of the chat, [{question, answer, sql, ok}] (see firstMessage in prompt.js). Each question
-// is still its own fresh run; the history only adds a short summary to the first message.
+// history: earlier turns of the chat, [{question, answer, sql, ok, offer, checked}] (see firstMessage in
+// prompt.js). Each question is still its own fresh run; the history only adds a short summary to the first message.
 export async function runAgent({ question, tables, db, callModel, history = [], maxSteps = MAX_STEPS, onEvent = () => {}, signal }) {
   const messages = [{ role: "user", content: firstMessage(question, tables, history) }];
   const usage = {};
   const log = []; // every tool call and its result, for the page and the eval traces
-  // What the grounding check accepts numbers from: the question and this run's tool results. Not the earlier
-  // answers, so a number copied from them without a new query gets flagged.
+  // What the grounding check accepts numbers from: the question, this run's tool results, and earlier answers that
+  // passed the check themselves (checked: every number in them came from a query). A number from an unchecked
+  // earlier answer, or one worked out in the model's head, is still flagged.
   const head = firstMessage(question, tables);
-  const sources = [head];
+  const sources = [head, ...history.slice(-MAX_HISTORY).filter((h) => h.ok && h.checked && h.answer).map((h) => h.answer)];
   let steps = 0;
   let reminded = false;
 
