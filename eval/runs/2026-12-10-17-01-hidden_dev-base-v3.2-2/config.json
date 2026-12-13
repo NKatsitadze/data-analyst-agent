@@ -1,0 +1,20 @@
+{
+ "split": "hidden_dev",
+ "ids": null,
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "base-v3.2-2",
+ "questions": [
+  "m01",
+  "m05",
+  "m08",
+  "m11",
+  "m15",
+  "m16",
+  "m17",
+  "m18",
+  "m19",
+  "m20"
+ ]
+}

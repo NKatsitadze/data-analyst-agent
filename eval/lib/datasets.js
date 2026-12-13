@@ -11,6 +11,8 @@ export const DATASETS = {
   support: ["support_tickets.json", "support_agents.jsonl"],
   // Eval only (not a site sample), in eval/data: meaning hidden in codes, a lookup table and history rows.
   billing: ["billing_accounts.csv", "billing_subscriptions.csv", "billing_events.csv", "billing_event_codes.csv", "billing_fx_rates.csv"],
+  // Eval only, for hidden_dev tuning: different hidden-meaning traps from billing (the test set).
+  warehouse: ["wh_orders.csv", "wh_status_codes.csv", "wh_shipments.csv", "wh_stock_log.csv", "wh_adjustments.csv", "wh_adjustment_codes.csv"],
 };
 
 // Site samples live in web/samples; eval-only datasets in eval/data.

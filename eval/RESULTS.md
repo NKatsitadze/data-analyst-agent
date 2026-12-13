@@ -72,6 +72,10 @@ declined: 3/3 in every run.
 | 2026-12-10 | 15-38-ambig-ambig-2 | ambig (8) | Haiku 5.5 / medium / v3.2 | 7/8 | 100.0% | 100.0% | 4 | $0.010 | 12.1 |
 | 2026-12-10 | 15-38-hidden_test-hidden-test-3 | hidden_test (10) | Haiku 5.5 / medium / v3.2 | 6/10 | 88.9% | 44.4% | 6.2 | $0.023 | 19.3 |
 | 2026-12-10 | 15-40-ambig-ambig-3 | ambig (8) | Haiku 5.5 / medium / v3.2 | 7/8 | 87.5% | 75.0% | 3.88 | $0.009 | 11.4 |
+| 2026-12-10 | 17-00-hidden_dev-base-v3.2-1 | hidden_dev (10) | Haiku 5.5 / medium / v3.2 | 9/10 | 87.5% | 75.0% | 4.4 | $0.015 | 12 |
+| 2026-12-10 | 17-01-hidden_dev-base-v3.2-2 | hidden_dev (10) | Haiku 5.5 / medium / v3.2 | 9/10 | 87.5% | 62.5% | 4.5 | $0.012 | 12.2 |
+| 2026-12-10 | 17-03-ids-base-v3.2-new-1 | hidden_dev: m16, m21–m23 (4) | Haiku 5.5 / medium / v3.2 | 4/4 | 100.0% | 66.7% | 4.75 | $0.008 | 14.3 |
+| 2026-12-10 | 17-04-ids-base-v3.2-new-2 | hidden_dev: m16, m21–m23 (4) | Haiku 5.5 / medium / v3.2 | 4/4 | 100.0% | 100.0% | 4.5 | $0.007 | 15.6 |
 
 ## What the misses are
 
@@ -325,6 +329,29 @@ voids of May invoices. It explained its method each time and offered the alterna
 reading not in the list, left as a miss since the list is frozen.
 
 - Cost: $0.11 for all 7 runs. Hidden-meaning questions take more steps (about 6 against 4) and time (about 19 s).
+
+**Tuning attempt: no prompt change, because dev doesn't fail.** The plan was one general prompt line about checking
+what rows mean, tuned on hidden_dev. hidden_dev was 4/4, so 9 more dev questions were written on a second invented
+dataset, `warehouse` (eval only, `scripts/make_warehouse.mjs`), with different traps from billing:
+- order rows are versions, and only the latest counts;
+- status is a code explained in a lookup table;
+- -1 means "not delivered yet", and one carrier records pounds;
+- the stock log only has a row when stock changed;
+- reversed write-offs keep their row;
+- one unanswerable question with a tempting stand-in column.
+
+m21–m23 were written after reading the hidden_test misses, to reproduce their kind; that is recorded in
+`write_questions.py`. With the current prompt (v3.2), dev scored 13/13: m15–m20 twice, and m16 and m21–m23 twice after
+m16 was reworded. The first runs missed m16, but its wording allowed two readings (the value when placed, or after
+later edits); the agent picked the first and named the other.
+
+With nothing failing on dev, any prompt change would be justified only by the test misses, which is tuning on the
+test set. So prompt v3.2 stays. Two of the test misses are partly reading choices:
+- m04: "amount invoiced" read as gross invoices, stated as such;
+- m10: refunded invoices counted as unpaid.
+
+The rest (repeated tickets in nested data, a stand-in column used for an unanswerable question, running out of
+steps) didn't reproduce on dev. Cost of the tuning runs: $0.041.
 
 ## Effort experiment (dev)
 

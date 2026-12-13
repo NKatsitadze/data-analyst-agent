@@ -1,0 +1,6 @@
+code,meaning
+P,"Placed, not packed yet"
+K,"Packed, waiting for the courier"
+S,Shipped
+D,Delivered
+X,Cancelled

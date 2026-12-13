@@ -1,0 +1,38 @@
+{
+ "run": "2026-12-10-17-04-ids-base-v3.2-new-2",
+ "split": "dev",
+ "ids": [
+  "m16",
+  "m21",
+  "m22",
+  "m23"
+ ],
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "prompt": "v3.2",
+ "label": "base-v3.2-new-2",
+ "questions": 4,
+ "scored": 4,
+ "failures": 0,
+ "correct": 4,
+ "accuracy": "100.0%",
+ "by_dataset": "warehouse 4/4",
+ "by_kind": "hidden_meaning 3/3, unanswerable 1/1",
+ "statuses": {
+  "answered": 4
+ },
+ "avg_steps": 4.5,
+ "avg_tool_errors": 0.75,
+ "grounded": "100.0%",
+ "value_grounded": "100.0%",
+ "usage": {
+  "input_tokens": 44,
+  "output_tokens": 8634,
+  "cache_read_input_tokens": 59161,
+  "cache_creation_input_tokens": 13437
+ },
+ "cache_read_share": "81.4%",
+ "cost_total": 0.0066,
+ "cost_per_question": 0.00165,
+ "avg_seconds": 15.6
+}

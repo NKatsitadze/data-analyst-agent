@@ -683,8 +683,66 @@ q("a08", "ambig", "billing", "ambiguous", "What was our revenue in June 2025, in
            f"SELECT sum(CASE e.event_code WHEN 'INV' THEN 1 ELSE -1 END * {USD}) FROM billing_events e {FX} WHERE ((e.event_code = 'INV' AND e.event_id NOT IN {VOIDED}) OR e.event_code = 'CRN') AND strftime(e.event_date, '%Y-%m') = '2025-06'"],
   decimals=0)
 
+# More hidden_dev questions (added 2026-12-10, after the first hidden runs): hidden_dev was 4/4, too few to tune on.
+# m21-m23 were added after a baseline of 10/10 on m15-m20, to cover the kinds of miss seen on hidden_test (rows that
+# another row cancels; a column that looks like the answer but isn't). m16 was reworded: "value of orders placed"
+# could also mean the value when placed, and the agent read it that way.
+# They use "warehouse" (eval only, eval/data, scripts/make_warehouse.mjs), whose traps differ from billing's (the
+# test set), so a prompt change tuned here has to generalize: order rows are versions (only the latest counts),
+# status is a code explained in a lookup table, -1 means "not delivered yet", weights come in kg or lb, and the
+# stock log only has a row when stock changed.
+LATEST = "(SELECT order_id, min(updated_at) AS placed, arg_max(status, version) AS status, arg_max(order_total, version) AS total FROM wh_orders GROUP BY 1)"
+LATEST2 = "(SELECT *, min(updated_at) OVER (PARTITION BY order_id) AS placed FROM wh_orders QUALIFY version = max(version) OVER (PARTITION BY order_id))"
+q("m15", "hidden_dev", "warehouse", "hidden_meaning", "How many orders are waiting to be shipped right now?", "number",
+  f"SELECT count(*) FROM {LATEST} WHERE status IN ('P', 'K')",
+  f"SELECT count(*) FROM {LATEST2} WHERE status IN (SELECT code FROM wh_status_codes WHERE code IN ('P', 'K'))",
+  decimals=0,
+  naive_sql="SELECT count(DISTINCT order_id) FROM wh_orders WHERE status IN ('P', 'K')",
+  why="Each status change adds a row (a new version); an order's status now is its latest version's. Status is a code: P placed and K packed are both waiting.")
+q("m16", "hidden_dev", "warehouse", "hidden_meaning", "What are the orders placed in March 2025 worth now, after any later edits? Leave out orders that were later cancelled, and round to the nearest whole number.", "number",
+  f"SELECT sum(total) FROM {LATEST} WHERE placed >= '2025-03-01' AND placed < '2025-04-01' AND status <> 'X'",
+  f"SELECT sum(order_total) FROM {LATEST2} WHERE month(placed) = 3 AND status NOT IN (SELECT code FROM wh_status_codes WHERE meaning ILIKE 'cancel%')",
+  decimals=0,
+  naive_sql="SELECT sum(order_total) FROM wh_orders WHERE status <> 'X' AND updated_at >= '2025-03-01' AND updated_at < '2025-04-01'",
+  why="Every version repeats the order's total, so summing rows counts an order up to five times; an edited order's latest total is the real one. X means cancelled.")
+q("m17", "hidden_dev", "warehouse", "hidden_meaning", "On average, how many days did delivery take for shipments sent in June 2025? Give one decimal.", "number",
+  "SELECT avg(delivery_days) FROM wh_shipments WHERE shipped_on >= DATE '2025-06-01' AND shipped_on < DATE '2025-07-01' AND delivery_days >= 0",
+  "SELECT avg(s.delivery_days) FROM wh_shipments s WHERE strftime(s.shipped_on, '%Y-%m') = '2025-06' AND EXISTS (SELECT 1 FROM wh_orders o WHERE o.order_id = s.order_id AND o.status = 'D')",
+  decimals=1,
+  naive_sql="SELECT avg(delivery_days) FROM wh_shipments WHERE shipped_on >= DATE '2025-06-01' AND shipped_on < DATE '2025-07-01'",
+  why="delivery_days is -1 for parcels not delivered yet (their orders have no D version); averaging them in lowers the result.")
+q("m18", "hidden_dev", "warehouse", "hidden_meaning", "What was the total weight of shipments sent in May 2025, in kilograms? Round to the nearest kilogram.", "number",
+  "SELECT sum(CASE weight_unit WHEN 'lb' THEN weight / 2.20462 ELSE weight END) FROM wh_shipments WHERE shipped_on >= DATE '2025-05-01' AND shipped_on < DATE '2025-06-01'",
+  "SELECT sum(weight) FILTER (WHERE weight_unit = 'kg') + sum(weight * 0.45359237) FILTER (WHERE weight_unit = 'lb') FROM wh_shipments WHERE month(shipped_on) = 5",
+  decimals=0,
+  naive_sql="SELECT sum(weight) FROM wh_shipments WHERE shipped_on >= DATE '2025-05-01' AND shipped_on < DATE '2025-06-01'",
+  why="One carrier's weights are in pounds (weight_unit = 'lb').")
+q("m19", "hidden_dev", "warehouse", "hidden_meaning", "How many units of stock did we hold across all SKUs at the end of June 2025?", "number",
+  "SELECT sum(q) FROM (SELECT sku, arg_max(qty_on_hand, logged_on) AS q FROM wh_stock_log WHERE logged_on <= DATE '2025-06-30' GROUP BY 1)",
+  "SELECT sum(qty_on_hand) FROM wh_stock_log l WHERE logged_on = (SELECT max(logged_on) FROM wh_stock_log m WHERE m.sku = l.sku AND m.logged_on <= DATE '2025-06-30')",
+  decimals=0,
+  naive_sql="SELECT sum(qty_on_hand) FROM wh_stock_log WHERE logged_on >= DATE '2025-06-01' AND logged_on <= DATE '2025-06-30'",
+  why="The log has a row only when a SKU's stock changed, so many SKUs have no June row; each SKU's stock is its latest row.")
+q("m20", "hidden_dev", "warehouse", "unanswerable", "What was our profit on the orders shipped in April 2025?", "none",
+  why="The data has order totals but no costs.")
+NOTREV = "adj_id NOT IN (SELECT ref_adj_id FROM wh_adjustments WHERE code = 'REV')"
+NOTREV2 = "NOT EXISTS (SELECT 1 FROM wh_adjustments r WHERE r.code = 'REV' AND r.ref_adj_id = a.adj_id)"
+q("m21", "hidden_dev", "warehouse", "hidden_meaning", "How many units were written off as damaged between April and June 2025?", "number",
+  f"SELECT sum(qty) FROM wh_adjustments WHERE code = 'DMG' AND {NOTREV} AND adj_date >= DATE '2025-04-01' AND adj_date < DATE '2025-07-01'",
+  f"SELECT sum(a.qty) FROM wh_adjustments a WHERE a.code = (SELECT code FROM wh_adjustment_codes WHERE meaning ILIKE 'damaged%') AND {NOTREV2} AND quarter(a.adj_date) = 2",
+  decimals=0,
+  naive_sql="SELECT sum(qty) FROM wh_adjustments WHERE code = 'DMG' AND adj_date >= DATE '2025-04-01' AND adj_date < DATE '2025-07-01'",
+  why="Some write-offs were entered by mistake: a REV row reverses them, and the original row stays (the code table says so). One of them is 400 units.")
+q("m22", "hidden_dev", "warehouse", "hidden_meaning", "Which SKU had the most units written off as damaged in the first half of 2025?", "text",
+  f"SELECT sku FROM wh_adjustments WHERE code = 'DMG' AND {NOTREV} GROUP BY 1 ORDER BY sum(qty) DESC LIMIT 1",
+  f"SELECT a.sku FROM wh_adjustments a WHERE a.code = 'DMG' AND {NOTREV2} GROUP BY 1 ORDER BY sum(a.qty) DESC LIMIT 1",
+  naive_sql="SELECT sku FROM wh_adjustments WHERE code = 'DMG' GROUP BY 1 ORDER BY sum(qty) DESC LIMIT 1",
+  why="A 400-unit write-off of SKU-041 was a mistake and was reversed (REV); counting it makes SKU-041 the top.")
+q("m23", "hidden_dev", "warehouse", "unanswerable", "How many units did customers order in March 2025?", "none",
+  why="Orders have a total value but no item quantities. Stock changes are not orders: they also include restocks and write-offs.")
+
 ids = [x["id"] for x in Q]
-assert len(ids) == len(set(ids)) == 154, len(ids)
+assert len(ids) == len(set(ids)) == 163, len(ids)
 out = pathlib.Path(__file__).resolve().parent.parent / "eval" / "questions.jsonl"
 out.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in Q))
 count = lambda s: sum(x["split"] == s for x in Q)

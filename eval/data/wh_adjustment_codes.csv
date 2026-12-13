@@ -1,0 +1,6 @@
+code,meaning
+DMG,Damaged stock written off
+LOSS,"Stock lost or stolen, written off"
+FOUND,Stock found that was missing (adds stock)
+COUNT,Correction after a stock count (adds stock)
+REV,"Reverses the referenced adjustment, which was entered by mistake; that row is kept"
